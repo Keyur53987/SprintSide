@@ -55,7 +55,7 @@ def extract_meeting_proposals(source_text: str, meeting_date: str, timezone: str
         response = client.models.generate_content(
             model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             contents=json.dumps({"meeting_date": meeting_date, "timezone": timezone, "source_text": source_text}, ensure_ascii=False),
-            config=types.GenerateContentConfig(system_instruction=instruction, response_mime_type="application/json", response_schema=MeetingExtractionResponse, temperature=0.1, max_output_tokens=8192, automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)),
+            config=types.GenerateContentConfig(system_instruction=instruction, response_mime_type="application/json", response_schema=MeetingExtractionResponse, max_output_tokens=8192, automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)),
         )
         return [task.model_dump() for task in MeetingExtractionResponse.model_validate_json(response.text).tasks]
     except Exception as error:
@@ -133,7 +133,7 @@ def summarize_project_status(tasks: list[dict]) -> str:
         response = client.models.generate_content(
             model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             contents=prompt,
-            config=types.GenerateContentConfig(temperature=0.3, max_output_tokens=1024),
+            config=types.GenerateContentConfig(max_output_tokens=1024),
         )
         summary = response.text
         logger.info("Project summary generated successfully.")
@@ -181,7 +181,7 @@ def generate_delivery_stage(stage: str, source: str, context: dict, reviewed: di
             model=os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
             contents=json.dumps({'source':source,'project_context':context,'reviewed_requirements':reviewed},ensure_ascii=False),
             config=types.GenerateContentConfig(system_instruction=instruction,response_mime_type='application/json',response_schema=schema,
-                temperature=0.1,max_output_tokens=16384,automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)))
+                max_output_tokens=16384,automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)))
         return schema.model_validate_json(response.text).model_dump(mode='json')
     finally:
         client.close()

@@ -9,6 +9,7 @@ def test_meeting_schema_serializes_through_google_sdk(monkeypatch):
     client = genai.Client(api_key="test-only-not-a-real-key")
     captured = []
     def fake_request(method, path, request_dict, *args, **kwargs):
+        assert not {'temperature','topP','topK','candidateCount'} & request_dict['generationConfig'].keys(), 'Current Gemini models reject deprecated sampling parameters'
         captured.append(request_dict)
         output = {"tasks": [{"description": "Update guide", "owner": "Aman", "due_date": "Friday", "priority": "Medium", "source_quote": "Aman will update the guide by Friday."}]}
         return types.HttpResponse(headers={}, body=json.dumps({"candidates": [{"content": {"role": "model", "parts": [{"text": json.dumps(output)}]}, "finishReason": "STOP"}]}))
@@ -25,6 +26,7 @@ def test_delivery_stages_use_real_sdk_schema_serialization(monkeypatch):
     client=genai.Client(api_key='test-only-not-a-real-key')
     captured=[]
     def fake_request(method,path,request_dict,*args,**kwargs):
+        assert not {'temperature','topP','topK','candidateCount'} & request_dict['generationConfig'].keys(), 'Current Gemini models reject deprecated sampling parameters'
         captured.append(request_dict)
         output={'requirements':[{'key':'R1','title':'Tracking','outcome':'Track orders','acceptance':'Own orders only','basis':'Explicit','source_quote':'Track orders'}],'questions':[],'assumptions':[]}
         return types.HttpResponse(headers={},body=json.dumps({'candidates':[{'content':{'role':'model','parts':[{'text':json.dumps(output)}]},'finishReason':'STOP'}]}))
@@ -34,3 +36,13 @@ def test_delivery_stages_use_real_sdk_schema_serialization(monkeypatch):
     assert result['requirements'][0]['key']=='R1'
     schema=captured[0]['generationConfig']['responseSchema']
     assert schema['properties']['requirements']['items']['properties']['basis']
+
+
+def test_summary_uses_current_gemini_request_contract(monkeypatch):
+    client=genai.Client(api_key='test-only-not-a-real-key')
+    def fake_request(method,path,request_dict,*args,**kwargs):
+        assert not {'temperature','topP','topK','candidateCount'} & request_dict['generationConfig'].keys()
+        return types.HttpResponse(headers={},body=json.dumps({'candidates':[{'content':{'role':'model','parts':[{'text':'No unfinished tasks.'}]},'finishReason':'STOP'}]}))
+    monkeypatch.setattr(client._api_client,'request',fake_request)
+    monkeypatch.setattr(llm,'_get_client',lambda:client)
+    assert llm.summarize_project_status([{'description':'Example','status':'Done','owner':'','due_date':'','priority':'Low'}]) == 'No unfinished tasks.'
