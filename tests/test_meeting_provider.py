@@ -18,7 +18,9 @@ def test_meeting_schema_serializes_through_google_sdk(monkeypatch):
     result = llm.extract_meeting_proposals.__wrapped__("Aman will update the guide by Friday.", "2026-11-04", "Asia/Kolkata")
     assert result[0]["source_quote"] == "Aman will update the guide by Friday."
     assert captured[0]["generationConfig"]["responseMimeType"] == "application/json"
-    assert captured[0]["generationConfig"]["responseSchema"]["properties"]["tasks"]["items"]["properties"]["source_quote"]
+    config = captured[0]["generationConfig"]
+    assert "responseSchema" not in config
+    assert config["responseJsonSchema"]["$defs"]["MeetingTaskExtract"]["properties"]["source_quote"]
 
 
 def test_delivery_stages_use_real_sdk_schema_serialization(monkeypatch):
@@ -34,8 +36,9 @@ def test_delivery_stages_use_real_sdk_schema_serialization(monkeypatch):
     monkeypatch.setattr(llm,'_get_client',lambda:client)
     result=llm.generate_delivery_stage('requirements','Track orders',{}, {})
     assert result['requirements'][0]['key']=='R1'
-    schema=captured[0]['generationConfig']['responseSchema']
-    assert schema['properties']['requirements']['items']['properties']['basis']
+    config = captured[0]['generationConfig']
+    assert 'responseSchema' not in config
+    assert config['responseJsonSchema']['$defs']['PlanRequirement']['properties']['basis']
 
 
 def test_summary_uses_current_gemini_request_contract(monkeypatch):
