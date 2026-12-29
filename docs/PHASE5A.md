@@ -1,6 +1,6 @@
 # Phase 5A: capacity-aware allocation
 
-Status: owner/date previews, admin approval, daily task reservations and project decision history are on the Phase 5A review branch. Deployment and live-team evaluation are pending.
+Status: the initial allocation and decision history release is deployed. This increment adds preferred teammates, explicit rescheduling and proposed deadline changes. Automated evaluation uses representative team data. An evaluation with a real team's workloads remains a field-validation step.
 
 ## What a delivery lead can do
 
@@ -41,7 +41,10 @@ Approval recomputes the proposal under the workspace write lock. The preview tok
 
 Completing or deleting a task, manually changing its assignee or deadline, or removing the assignee from the workspace releases its active reservations. The original decision stays in history. Calendar or estimate changes can expose overbooking or unfinished work; existing commitments stay visible for lead review.
 
-## Remaining Phase 5A work
+## Comparing and revising allocations
 
-1. Add lead-selected alternatives, what-if staffing and scope comparisons, and explicitly approved rescheduling of existing work.
-2. Evaluate allocation quality and recovery with representative team plans on the deployed environment.
+For each selected task, choose a preferred teammate to compare a specific alternative. Every eligibility and capacity constraint still applies. Compare reduced scope by selecting fewer tasks, or change the planning window and proposed deadline to compare later delivery.
+
+For work in To Do, select **Review a new allocation for this task** to release its old allocation within the simulation. Include its unfinished dependents in the same review. Started work requires a separate progress review. When rescheduling or changing deadlines, every selected task must fit before approval.
+
+Approval replaces task reservations, records the previous assignment and dates, and commits the new schedule atomically. A stale preview is rejected. History retains the rationale and old schedule.

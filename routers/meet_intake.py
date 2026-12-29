@@ -1,6 +1,7 @@
 """Separate Google Meet consent, explicit project mapping and durable polling."""
 import base64
 import hashlib
+import json
 import logging
 import os
 import re
@@ -20,8 +21,8 @@ import config
 import database
 import meet_provider as provider
 from database import (get_db, MeetConsent, MeetConnection, MeetMapping, MeetImport, Meeting, Project, Membership,
-                      DeliveryPlan, Workspace)
-from security import Identity, identity, membership, project_access, mutation_limit, digest, now
+                      DeliveryPlan, Workspace, Requirement, TaskProposal)
+from security import Identity, identity, membership, project_access, mutation_limit, rate_limit, digest, now
 from routers.auth import BoundedGoogleRequest
 from routers.planning import Strict
 from routers.delivery import snapshot, audit
@@ -50,8 +51,30 @@ def status(workspace_id:str,auth:Identity=Depends(identity),db:Session=Depends(g
     connected=db.scalar(select(MeetConnection.user_id).where(MeetConnection.workspace_id==workspace_id,MeetConnection.user_id==auth.user.id))
     return {'enabled':provider.enabled(),'connected':bool(connected),
         'mappings':[{'id':m.id,'project_id':m.project_id,'title':m.title,'meeting_code':m.meeting_code,'active':bool(m.active),
-                     'status':m.status,'error':m.error,'owner_id':m.user_id,'next_sync':m.next_sync}
+                     'status':m.status,'error':m.error,'owner_id':m.user_id,'next_sync':m.next_sync,
+                     'last_sync':m.last_sync,'failures':m.failures}
                     for m in db.scalars(select(MeetMapping).where(MeetMapping.workspace_id==workspace_id).order_by(MeetMapping.created_at.desc()).limit(100))]}
+
+
+@router.post('/workspaces/{workspace_id}/meet/recent')
+def recent(workspace_id:str,auth:Identity=Depends(identity),db:Session=Depends(get_db)):
+    configured()
+    membership(db,workspace_id,auth.user.id,{'Admin','Member'})
+    rate_limit(db,'meet-discovery:'+auth.user.id,5,300)
+    membership(db,workspace_id,auth.user.id,{'Admin','Member'})
+    conn=db.get(MeetConnection,(workspace_id,auth.user.id))
+    if not conn: raise HTTPException(422,'Connect Google Meet first')
+    token,generation=conn.encrypted_token,conn.generation
+    db.rollback()
+    try:
+        result=provider.recent_meetings(provider.refresh(token),now()-29*86400)
+    except Exception:
+        raise HTTPException(502,'Google Meet discovery failed. Check account permissions and reconnect if needed.')
+    membership(db,workspace_id,auth.user.id,{'Admin','Member'})
+    current=db.get(MeetConnection,(workspace_id,auth.user.id),populate_existing=True)
+    if not current or current.generation!=generation:
+        raise HTTPException(409,'The Google Meet connection changed. Try discovery again.')
+    return result
 
 
 @router.post('/workspaces/{workspace_id}/meet/connect')
@@ -148,7 +171,8 @@ def map_meeting(project_id:str,body:MappingBody,auth:Identity=Depends(identity),
     if row:
         if row.project_id!=project_id or row.user_id!=auth.user.id:
             raise HTTPException(409,'This meeting link already belongs to another project or owner in the workspace. Use a separate Meet link; existing mappings are not reassigned automatically.')
-        row.active=1; row.next_sync=0; row.error=''; row.status='Waiting'
+        row.active=1; row.next_sync=0; row.error=''; row.status='Waiting'; row.failures=0
+        row.title=body.title; row.claim_id=''; row.lease_until=0
     else:
         if db.scalar(select(func.count()).select_from(MeetMapping).where(MeetMapping.workspace_id==project.workspace_id))>=100:
             raise HTTPException(409,'Meeting mapping limit reached (100 per workspace)')
@@ -168,6 +192,54 @@ def stop_mapping(workspace_id:str,mapping_id:str,auth:Identity=Depends(identity)
     row.active=0; row.status='Stopped'; row.lease_until=0; row.claim_id=''; db.commit()
 
 
+@router.post('/workspaces/{workspace_id}/meet-mappings/{mapping_id}/retry', status_code=204)
+def retry_mapping(workspace_id:str,mapping_id:str,auth:Identity=Depends(identity),db:Session=Depends(get_db)):
+    configured(); mutation_limit(db,auth.user.id)
+    member=membership(db,workspace_id,auth.user.id,{'Admin','Member'},lock=True)
+    row=db.scalar(select(MeetMapping).where(MeetMapping.id==mapping_id,MeetMapping.workspace_id==workspace_id))
+    if not row: raise HTTPException(404,'Meeting mapping not found')
+    if row.user_id!=auth.user.id and member.role!='Admin':
+        raise HTTPException(403,'Only its owner or Admin may retry this mapping')
+    if not db.get(MeetConnection,(workspace_id,row.user_id)):
+        raise HTTPException(422,'The mapping owner must reconnect Google Meet first')
+    if row.lease_until>now():
+        raise HTTPException(409,'A sync is already in progress')
+    if row.last_sync and now()-row.last_sync<60:
+        raise HTTPException(429,'Wait one minute between manual sync attempts')
+    row.active=1;row.next_sync=0;row.failures=0;row.status='Waiting';row.error=''
+    db.commit()
+
+
+@router.get('/projects/{project_id}/meet-imports')
+def imports(project_id:str,auth:Identity=Depends(identity),db:Session=Depends(get_db)):
+    project_access(db,project_id,auth.user.id)
+    return [{'mapping_id':i.mapping_id,'transcript_name':i.transcript_name,'meeting_id':i.meeting_id,'title':m.title}
+            for i,m in db.execute(select(MeetImport,MeetMapping).join(MeetMapping).where(
+                MeetMapping.project_id==project_id,MeetImport.meeting_id.is_not(None)).order_by(MeetImport.transcript_name).limit(200))]
+
+
+@router.delete('/projects/{project_id}/meet-imports/{meeting_id}',status_code=204)
+def purge_import(project_id:str,meeting_id:UUID,auth:Identity=Depends(identity),db:Session=Depends(get_db)):
+    mutation_limit(db,auth.user.id)
+    project,_=project_access(db,project_id,auth.user.id)
+    membership(db,project.workspace_id,auth.user.id,{'Admin'},lock=True)
+    source=db.scalar(select(Meeting).where(Meeting.id==str(meeting_id),Meeting.project_id==project_id))
+    imported=db.scalar(select(MeetImport).join(MeetMapping).where(MeetMapping.project_id==project_id,MeetImport.meeting_id==str(meeting_id)))
+    if not source or not imported: raise HTTPException(404,'Imported source not found')
+    plans=list(db.scalars(select(DeliveryPlan).where(DeliveryPlan.meeting_id==source.id)))
+    if (any(p.status=='Published' for p in plans) or
+        db.scalar(select(TaskProposal.id).where(TaskProposal.meeting_id==source.id).limit(1)) or
+        any(source.id in json.dumps(r.data) for r in db.scalars(select(Requirement).where(Requirement.project_id==project_id)))):
+        raise HTTPException(409,'This source supports reviewed project records. Review those links before deleting it.')
+    # Removing draft jobs under the workspace lock also discards any in-flight result.
+    for plan in plans: db.delete(plan)
+    db.flush()
+    imported.meeting_id=None
+    db.flush()
+    db.delete(source)
+    db.commit()
+
+
 def process_one_mapping():
     if not provider.enabled(): return False
     with database.SessionLocal() as db:
@@ -182,13 +254,13 @@ def process_one_mapping():
         if not conn or not member or member.role not in ('Admin','Member'):
             m.active=0; m.status='Disconnected'; db.commit(); return True
         token,generation=conn.encrypted_token,conn.generation
-        m.lease_until=now()+600; m.claim_id=str(uuid4()); claim=m.claim_id; m.status='Syncing'
+        m.lease_until=now()+600; m.claim_id=str(uuid4()); claim=m.claim_id; m.status='Syncing';m.last_sync=now()
         mapping=dict(id=m.id,workspace_id=wid,user_id=m.user_id,project_id=m.project_id,meeting_code=m.meeting_code,title=m.title,created_at=m.created_at)
         seen=set(db.scalars(select(MeetImport.transcript_name).where(MeetImport.mapping_id==mid)))
         db.commit()
         try:
             access=provider.refresh(token)
-            transcript=provider.next_transcript(access,mapping['meeting_code'],mapping['created_at'],seen)
+            transcript=provider.next_transcript(access,mapping['meeting_code'],max(mapping['created_at'],now()-29*86400),seen)
             db.execute(select(Workspace).where(Workspace.id==wid).with_for_update()).scalar_one()
             m=db.get(MeetMapping,mid,populate_existing=True); conn=db.get(MeetConnection,(wid,mapping['user_id']),populate_existing=True)
             member=db.get(Membership,(wid,mapping['user_id']),populate_existing=True)
@@ -219,7 +291,7 @@ def process_one_mapping():
                 m.status='Imported'; m.next_sync=now()+15
             else:
                 m.status='Waiting'; m.next_sync=now()+300
-            m.error=''; m.lease_until=0; db.commit()
+            m.error=''; m.failures=0; m.lease_until=0; db.commit()
         except Exception as error:
             db.rollback()
             db.execute(select(Workspace).where(Workspace.id==wid).with_for_update()).scalar_one()
@@ -235,6 +307,9 @@ def process_one_mapping():
                 if str(error) in known_errors:m.error=known_errors[str(error)]
                 if isinstance(error,httpx.HTTPStatusError) and error.response.status_code in (401,403):
                     m.error='Google denied transcript access. Check meeting/account permissions and reconnect Google Meet if its grant expired.'
-                m.next_sync=now()+900; m.lease_until=0; db.commit()
+                m.failures+=1
+                m.next_sync=now()+min(3600,60*2**min(m.failures,6)); m.lease_until=0
+                if m.failures>=6: m.active=0
+                db.commit()
             logger.warning('Meet intake did not complete')
     return True

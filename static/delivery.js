@@ -194,6 +194,7 @@ window.createDeliveryView=({api,report})=>{
             if(selector.value)await openPlan(selector.value);
             if(!valid())return;
             const intake=el('section','','card planning-section');intake.append(el('h2','Google Meet intake'));root.append(intake);
+            intake.append(action('Refresh meeting intake',()=>this.open({projectId,workspaceId,role,userId,aiEnabled,sharedWorker})));
             intake.append(el('p','Connect the same Google account you use for SprintSide, then map a Meet link to this project. Available transcripts will be shared with this workspace and become plan drafts. SprintSide does not join or record meetings.','muted'));
             if(!meetState.enabled)intake.append(el('p','Google Meet integration has not been configured on this installation.','review-warning'));
             if(editable){
@@ -207,6 +208,17 @@ window.createDeliveryView=({api,report})=>{
                 if(meetState.connected&&meetState.enabled){
                     const form=el('form'),controls=el('fieldset');form.append(controls);intake.append(form);
                     field(controls,'title','Meeting / series title').required=true;field(controls,'meeting_url','Google Meet link').required=true;
+                    const discovered=el('div');intake.append(discovered);
+                    intake.append(action('Find recent Google Meet meetings',async()=>{
+                        const result=await api(wbase+'/meet/recent',{method:'POST',body:{}});
+                        if(!valid())return;
+                        discovered.replaceChildren(el('p',result.meetings.length ? 'Choose a meeting to map to this project.' : 'No recent conferences are accessible to this account.'));
+                        for(const meeting of result.meetings)discovered.append(action(`${meeting.meeting_code} · ${meeting.start} · ${meeting.ended?'Ended':'In progress'}`,async()=>{
+                            form.elements.meeting_url.value='https://meet.google.com/'+meeting.meeting_code;
+                            form.elements.title.value='Client meeting '+meeting.meeting_code;
+                        }));
+                        if(result.has_more)discovered.append(el('p','Showing five recent conferences. You can also enter a Meet link directly.','muted'));
+                    }));
                     field(controls,'since','Import available transcripts from',new Date().toLocaleDateString('en-CA'),'date').required=true;
                     const save=el('button','Map meeting to this project','btn primary');save.type='submit';controls.append(save);
                     form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;try{
@@ -216,11 +228,27 @@ window.createDeliveryView=({api,report})=>{
             }
             meetState.mappings.filter(m=>m.project_id===projectId).forEach(m=>{
                 const card=el('article','','meeting-card');card.append(el('h3',m.title),el('p',`${m.meeting_code} · ${m.status}`));
+                card.append(el('p',m.last_sync ? `Last attempt ${new Date(m.last_sync*1000).toLocaleString()} · Consecutive failures ${m.failures}` : 'Waiting for the first sync','muted'));
                 if(m.error)card.append(el('p',m.error,'review-warning'));
+                if(editable&&(lead||m.owner_id===userId))card.append(action('Retry meeting sync',async()=>{
+                    await api(`${wbase}/meet-mappings/${m.id}/retry`,{method:'POST',body:{}});if(valid())await this.open({projectId,workspaceId,role,userId,aiEnabled,sharedWorker});
+                }));
                 if(m.active&&editable&&(lead||m.owner_id===userId))card.append(action('Stop this mapping',async()=>{
                     await api(`${wbase}/meet-mappings/${m.id}/stop`,{method:'POST',body:{}});if(valid())await this.open({projectId,workspaceId,role,userId,aiEnabled,sharedWorker});
                 }));intake.append(card);
             });
+            const imported=await api(pbase+'/meet-imports');
+            if(!valid())return;
+            for(const source of imported){
+                const card=el('article','','meeting-card');
+                card.append(el('h3',source.title),el('p',source.transcript_name,'muted'));
+                if(lead)card.append(action('Delete unused imported source',async()=>{
+                    if(!confirm('Delete this imported transcript and its unpublished plans?'))return;
+                    await api(`${pbase}/meet-imports/${source.meeting_id}`,{method:'DELETE'});
+                    if(valid())await this.open({projectId,workspaceId,role,userId,aiEnabled,sharedWorker});
+                }));
+                intake.append(card);
+            }
         }
     };
 };

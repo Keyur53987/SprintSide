@@ -1,6 +1,6 @@
 # SprintSide product direction and phased delivery plan
 
-Status: Phases 1–4 are merged and deployed as a prototype; see PHASE4.md and PHASE4_RELEASE.md for verification evidence and limitations. Native Meet consent is connected; real transcript import remains unverified because no eligible transcript was available. Automatic staffing, reconciliation and meeting attendance remain planned. This plan supersedes the earlier transcript-first and informal phase proposals.
+Status: Phases 1–4 and the initial Phase 5A allocation release are deployed as a prototype. The follow-up increment completes alternative staffing and explicit allocation revisions, plus recent Meet discovery, retry and retention controls. A real team's workload evaluation and real transcript import remain unverified. See PHASE5A.md and PHASE5B.md.
 
 ## Product promise
 
@@ -38,8 +38,8 @@ The main product surface becomes a project delivery overview: requirement covera
 | 2. Evidence and review foundation | Retained meeting text, source-linked proposals and explicit review | Merged |
 | 3. Project and team model | Enough context to plan real software work and measure capacity | Merged |
 | 4. Requirements-to-delivery planner | A client request becomes a reviewable technical plan | Merged and deployed as a prototype; see release evidence |
-| 5A. Capacity-aware allocation | Review and approve staffing against cross-project capacity and record project decisions | Implementation on review branch |
-| 5B. Connected meeting intake | Available meeting transcripts enter the right project automatically | Initial connector deployed in Phase 4; consent connected, real transcript import still unverified |
+| 5A. Capacity-aware allocation | Review staffing alternatives, reschedule unstarted work and record decisions | Implementation complete for the prototype; real-team evaluation pending |
+| 5B. Connected meeting intake | Discover and map recent Meet conferences, import transcripts and recover failures | Implementation complete for Google Meet; eligible live transcript required for verification |
 | 6. Delivery monitoring and replanning | New information produces an explainable plan revision | Planned |
 | 7. SprintSide meeting participant | Our own agent attends supported meetings and supplies their content | Separate platform and operating-cost gate |
 
@@ -117,7 +117,7 @@ Verify dependency order, calendar boundaries, skill eligibility, allocation conf
 
 ## Phase 5B — Connected meeting intake
 
-Implementation update: the first native Google Meet path was brought forward into Phase 4 at the owner's request. It supports separately consented account access, explicit Meet-link/project mapping, bounded background polling, complete transcript imports and draft creation. It has mocked API coverage, not live-account validation. Calendar discovery, broader platform support, transcript revision reconciliation and public-launch retention operations remain outstanding. See PHASE4.md.
+Implementation update: native Google Meet intake includes separately consented access, conference discovery, explicit project mapping for recurring links, bounded background polling, deduplication, retry controls and deletion of unused imported sources. Consent was previously verified live. Transcript import has simulated API coverage and awaits an eligible transcript. Broader platforms and exported-document edit reconciliation are future extensions. See PHASE5B.md.
 
 ### Deliverables
 
@@ -186,6 +186,6 @@ Measure whether a delivery lead gets a useful plan faster, how much of the gener
 
 ## Immediate implementation boundary
 
-Validate Phase 5A approval against shared workload on the review branch. Phase 4 transcript intake still needs a live test with an eligible transcript.
+Validate staffing against a real team's declared workload and complete Google Meet import verification when an eligible transcript is available.
 
 Do not start with autonomous coding, employee scoring, a general-purpose chat assistant or a meeting bot as the main product. The first meaningful product milestone is a delivery lead approving a useful engineering plan; the next is approving a feasible team allocation.

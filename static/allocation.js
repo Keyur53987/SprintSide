@@ -7,13 +7,13 @@ window.createAllocationView = ({api, report, showPlan}) => {
     const title = task => task.description.split('\n')[0];
     return {
         reset() { epoch++; root.replaceChildren(); },
-        async open({projectId, role}) {
+        async open({projectId, workspaceId, role}) {
             const current = ++epoch, valid = () => current === epoch;
             const base = `/api/projects/${encodeURIComponent(projectId)}`;
             root.replaceChildren(el('p', 'Loading tasks and estimates…'));
-            const [tasks, plans, history] = await Promise.all([
+            const [tasks, plans, history, people] = await Promise.all([
                 api(base + '/estimates'), role === 'Admin' ? api(base + '/plans') : [],
-                api(base + '/allocation/decisions')
+                api(base + '/allocation/decisions'), api('/api/workspaces/' + encodeURIComponent(workspaceId) + '/members')
             ]);
             if (!valid()) return;
             root.replaceChildren(el('p', 'Compare owner and date recommendations using skills and recorded workload across projects. This preview makes no changes.', 'muted'));
@@ -24,7 +24,7 @@ window.createAllocationView = ({api, report, showPlan}) => {
                 const label = el('label', title), input = el('input'); input.type = 'date'; input.name = name; input.id = `allocation-${name}`;
                 label.htmlFor = input.id; input.required = true; input.value = value; form.append(label, input);
             }
-            const label = el('label', 'Select up to 40 tasks (existing assignments are kept unchanged)'), select = el('select');
+            const label = el('label', 'Select up to 40 tasks'), select = el('select');
             select.multiple = true; select.size = 8; select.name = 'tasks'; select.id = 'allocation-tasks'; label.htmlFor = select.id;
             tasks.filter(t => t.status !== 'Done').forEach(t => {
                 const estimate = t.data ? `${hours(t.data.remaining_min_minutes)}–${hours(t.data.remaining_max_minutes)}` : 'Estimate missing';
@@ -33,6 +33,25 @@ window.createAllocationView = ({api, report, showPlan}) => {
             Array.from(select.options).forEach(o => { o.selected = false; });
             const submit = el('button', 'Compare allocations', 'btn primary'); submit.type = 'submit';
             form.append(label, select, el('p', 'Use Ctrl/Cmd or Shift to select multiple tasks. Dates use each teammate’s local calendar; existing task deadlines also apply.', 'muted'), submit);
+            const changes = el('div'), controls = new Map();
+            form.insertBefore(changes, submit);
+            select.addEventListener('change', () => {
+                changes.replaceChildren(); controls.clear();
+                for (const option of select.selectedOptions) {
+                    const tid = Number(option.value), card = el('fieldset');
+                    card.append(el('legend', option.textContent));
+                    const owner = el('select'), ownerLabel = el('label', 'Preferred teammate');
+                    owner.id = 'allocation-owner-' + tid; ownerLabel.htmlFor = owner.id;
+                    owner.add(new Option('Recommend automatically', ''));
+                    people.filter(p => p.role !== 'Viewer').forEach(p => owner.add(new Option(p.name, p.id)));
+                    const move = el('input'), moveLabel = el('label', 'Review a new allocation for this task');
+                    move.type = 'checkbox'; move.id = 'allocation-move-' + tid; moveLabel.htmlFor = move.id;
+                    const due = el('input'), dueLabel = el('label', 'Proposed deadline (optional)');
+                    due.type = 'date'; due.id = 'allocation-due-' + tid; dueLabel.htmlFor = due.id;
+                    card.append(ownerLabel, owner, move, moveLabel, dueLabel, due);
+                    changes.append(card); controls.set(tid, {owner, move, due});
+                }
+            });
             const output = el('div'); root.append(output);
             const decisions = el('section', '', 'card planning-section');
             decisions.append(el('h2', 'Project decisions'));
@@ -50,6 +69,9 @@ window.createAllocationView = ({api, report, showPlan}) => {
                     for (const task of decision.tasks) {
                         const row = decision.allocations.find(a => a.task_id === task.id);
                         links.append(el('li', `#${task.id} ${task.title}${row ? ` · ${row.name} · ${row.start} → ${row.end} (${row.timezone})` : ''}`));
+                    }
+                    for (const task of decision.previous || []) {
+                        if (task.assignee_id) links.append(el('li', `Previous allocation for #${task.id}: ${task.daily.map(d => d.day).join(', ') || 'No reserved dates'} · Deadline ${task.due_date || 'Unset'}`));
                     }
                     if (links.children.length) card.append(links);
                     if (decision.plan_id) {
@@ -127,6 +149,12 @@ window.createAllocationView = ({api, report, showPlan}) => {
                     const task_ids = Array.from(select.selectedOptions).map(o => Number(o.value));
                     if (!task_ids.length || task_ids.length > 40) throw new Error('Select between 1 and 40 tasks.');
                     const body = {start: form.elements.start.value, end: form.elements.end.value, task_ids};
+                    body.owners = {}; body.reschedule_ids = []; body.deadlines = {};
+                    for (const [tid, values] of controls) {
+                        if (values.owner.value) body.owners[tid] = values.owner.value;
+                        if (values.move.checked) body.reschedule_ids.push(tid);
+                        if (values.due.value) body.deadlines[tid] = values.due.value;
+                    }
                     const result = await api(base + '/allocation/preview', {method: 'POST', body});
                     if (!valid()) return;
                     output.replaceChildren();
@@ -164,7 +192,7 @@ window.createAllocationView = ({api, report, showPlan}) => {
                         const approve = el('button', `Approve upper-effort allocation (${proposed.length})`, 'btn primary');
                         approve.type = 'submit';
                         approval.append(reasonLabel, reason,
-                            el('p', 'Approval assigns the listed teammates and reserves the shown working dates. Existing task deadlines stay as entered.', 'muted'), approve);
+                            el('p', 'Approval saves the shown assignments, working dates and any proposed deadlines. Rescheduling requires every selected task to fit.', 'muted'), approve);
                         output.append(approval);
                         let requestId, lastReason;
                         approval.addEventListener('submit', async event => {

@@ -287,3 +287,52 @@ def test_project_decision_permissions_and_task_references(client, project, accou
     assert client.post(f"/api/projects/{p['id']}/allocation/approve", json=proposal).status_code == 403
     account('outsider@example.com')
     assert client.get(path).status_code == 404
+
+
+def test_selected_alternative_and_atomic_reschedule(client, project, account, store, allocatable):
+    user, w, p = project
+    tid = allocatable('Build UI', 240)
+    second = account('alternative@example.com', login=False)
+    with store.begin() as db:
+        db.add(Membership(workspace_id=w['id'], user_id=second['id'], role='Member'))
+        db.add(TeamProfile(workspace_id=w['id'], user_id=second['id'], data=person(second['id'])['profile'],
+                           updated_at=STAMP, version=1))
+    base = f"/api/projects/{p['id']}/allocation"
+    body = reviewed_approval(client, p['id'], tid)
+    assert client.post(base+'/approve', json=body).status_code == 200
+    request = {'start': '2027-01-05', 'end': '2027-01-05', 'task_ids': [tid],
+               'reschedule_ids': [tid], 'owners': {str(tid): second['id']},
+               'deadlines': {str(tid): '2027-01-05'}}
+    result = client.post(base+'/preview', json=request)
+    assert result.status_code == 200, result.text
+    assert result.json()['upper_estimate'][0]['user_id'] == second['id']
+    approval = dict(request, preview_token=result.json()['preview_token'], request_id=str(uuid4()), rationale='New agreed staffing.')
+    response = client.post(base+'/approve', json=approval)
+    assert response.status_code == 200, response.text
+    assert response.json()['previous'][0]['due_date'] == START.isoformat()
+    assert client.post(base+'/approve', json=approval).json() == response.json()
+    with store() as db:
+        assert db.get(TaskReservation, (tid, START)) is None
+        assert db.get(TaskReservation, (tid, date(2027, 1, 5))).user_id == second['id']
+        assert db.get(Task, tid).due_date == '2027-01-05'
+    # A rejected change retains the approved reservation.
+    request['owners'][str(tid)] = str(uuid4())
+    assert client.post(base+'/preview', json=request).status_code == 422
+    with store() as db:
+        assert db.get(TaskReservation, (tid, date(2027, 1, 5))) is not None
+
+
+def test_rescheduling_requires_unfinished_dependents_and_preserves_started_work(client, project, store, allocatable):
+    _, _, p = project
+    tid, dependent = allocatable('API', 120), allocatable('UI', 120)
+    with store.begin() as db:
+        estimate_row = db.get(WorkEstimate, dependent)
+        estimate_row.data = dict(estimate_row.data, depends_on=[tid])
+    path = f"/api/projects/{p['id']}/allocation/preview"
+    body = {'start': START.isoformat(), 'end': END.isoformat(), 'task_ids': [tid], 'reschedule_ids': [tid]}
+    assert client.post(path, json=body).status_code == 422
+    body['task_ids'].append(dependent)
+    assert client.post(path, json=body).status_code == 200
+    with store.begin() as db:
+        db.get(Task, tid).status = 'In Progress'
+    assert client.post(path, json=body).status_code == 422
