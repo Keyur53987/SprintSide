@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('refresh-planning').addEventListener('click', handle(openPlanning));
     $('open-delivery').addEventListener('click', handle(async () => { activateTab('tab-delivery'); await openDelivery(); }));
     if (new URLSearchParams(location.search).has('meet_error')) {
-        report('Google Meet connection could not be completed. Use the same Google account as TaskIQ and approve Meet access.');
+        report('Google Meet connection could not be completed. Use the same Google account as SprintSide and approve Meet access.');
         history.replaceState(null, '', '/');
     }
     if (new URLSearchParams(location.search).has('meet_connected')) {
@@ -262,7 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const cell = value => { let text = String(value ?? ''); if (/^[\s]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text)) text = "'" + text; return '"' + text.replaceAll('"', '""') + '"'; };
         const rows = [['ID', 'Description', 'Due date', 'Owner', 'Priority', 'Status'], ...tasks.map(t => [t.id, t.description, t.due_date, members.find(m => m.id === t.assignee_id)?.name || t.owner, t.priority, t.status])];
         const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n')], {type: 'text/csv;charset=utf-8'}));
-        const a = document.createElement('a'); a.href = url; a.download = 'taskiq-tasks.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const a = document.createElement('a'); a.href = url; a.download = 'sprintside-tasks.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
     function meetingBase() { return `/api/projects/${encodeURIComponent(projectId)}/meetings`; }

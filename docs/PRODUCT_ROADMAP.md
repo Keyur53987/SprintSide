@@ -1,10 +1,10 @@
-# TaskIQ product direction and phased delivery plan
+# SprintSide product direction and phased delivery plan
 
 Status: Phases 1–4 are merged and deployed as a prototype; see PHASE4.md and PHASE4_RELEASE.md for verification evidence and limitations. Native Meet consent is connected; real transcript import remains unverified because no eligible transcript was available. Automatic staffing, reconciliation and meeting attendance remain planned. This plan supersedes the earlier transcript-first and informal phase proposals.
 
 ## Product promise
 
-TaskIQ is an AI project manager with software-delivery reasoning: it turns client goals into a proposed implementation plan, matches work to a team's actual capacity, and revises that plan as requirements and progress change.
+SprintSide is an AI project manager with software-delivery reasoning: it turns client goals into a proposed implementation plan, matches work to a team's actual capacity, and revises that plan as requirements and progress change.
 
 The primary user is the delivery lead managing software projects with a shared team. Clients describe desired outcomes; they should not need to name developers, describe API endpoints, or create implementation tickets. A lead signs in to answer: What must we build? What is unclear? Who can deliver it? Is the requested date realistic? What changed, and what needs a decision?
 
@@ -41,7 +41,7 @@ The main product surface becomes a project delivery overview: requirement covera
 | 5A. Capacity-aware allocation | Review and approve staffing against cross-project capacity and record project decisions | Implementation on review branch |
 | 5B. Connected meeting intake | Available meeting transcripts enter the right project automatically | Initial connector deployed in Phase 4; consent connected, real transcript import still unverified |
 | 6. Delivery monitoring and replanning | New information produces an explainable plan revision | Planned |
-| 7. TaskIQ meeting participant | Our own agent attends supported meetings and supplies their content | Separate platform and operating-cost gate |
+| 7. SprintSide meeting participant | Our own agent attends supported meetings and supplies their content | Separate platform and operating-cost gate |
 
 Phases 5A and 5B may proceed independently once their prerequisites are ready. Transcript integration discovery starts during Phase 3, rather than waiting until the planning engine is finished. Do not delay the core planner for a meeting bot or market manual transcript entry as the finished product.
 
@@ -148,9 +148,9 @@ Once connected and mapped, the routine workflow should be meeting completion →
 
 A late requirement or delayed dependency can be traced to its affected tasks and milestones. The proposed revision neither loses completed work nor silently steals another project's reserved capacity. Conflicting approvals require recalculation. Reports distinguish observed facts, assumptions and unresolved risks.
 
-## Phase 7 — Our own TaskIQ meeting participant
+## Phase 7 — Our own SprintSide meeting participant
 
-Goal: a clearly identified TaskIQ participant can join supported client meetings and feed the same requirements/planning engine without a third-party meeting-bot vendor.
+Goal: a clearly identified SprintSide participant can join supported client meetings and feed the same requirements/planning engine without a third-party meeting-bot vendor.
 
 This is a separate product capability from retrieving a platform-generated transcript. Begin with a time-boxed feasibility prototype for one platform using an approved integration path. Verify platform permissions, host admission, participant notice, recording/transcription controls, service reliability and operating costs before committing to a release. Do not treat unattended browser automation as a proven production integration.
 

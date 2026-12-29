@@ -30,7 +30,7 @@ window.createDeliveryView=({api,report})=>{
             if(!valid())return;
             const editable=['Admin','Member'].includes(role),lead=role==='Admin';
             root.replaceChildren(el('p','Review client requirements, resolve uncertainties, then approve an engineering plan. Published tasks remain unassigned until capacity-based allocation is available.','muted'));
-            if(sharedWorker)root.append(el('p','Prototype processing pauses while this free hosting instance is asleep. Opening TaskIQ resumes queued work and transcript checks.','review-warning'));
+            if(sharedWorker)root.append(el('p','Prototype processing pauses while this free hosting instance is asleep. Opening SprintSide resumes queued work and transcript checks.','review-warning'));
             const list=el('section','','card');list.append(el('h2','Delivery plans'));root.append(list);
             const selector=field(list,'plan-choice','Select plan',planId,'text',[['','Choose a plan'],...plans.map(p=>[p.id,`${p.title} · ${p.status}`])]);
             const detail=el('div');
@@ -194,7 +194,7 @@ window.createDeliveryView=({api,report})=>{
             if(selector.value)await openPlan(selector.value);
             if(!valid())return;
             const intake=el('section','','card planning-section');intake.append(el('h2','Google Meet intake'));root.append(intake);
-            intake.append(el('p','Connect the same Google account you use for TaskIQ, then map a Meet link to this project. Available transcripts will be shared with this workspace and become plan drafts. TaskIQ does not join or record meetings.','muted'));
+            intake.append(el('p','Connect the same Google account you use for SprintSide, then map a Meet link to this project. Available transcripts will be shared with this workspace and become plan drafts. SprintSide does not join or record meetings.','muted'));
             if(!meetState.enabled)intake.append(el('p','Google Meet integration has not been configured on this installation.','review-warning'));
             if(editable){
                 const connect=action(meetState.connected?'Reconnect Google Meet':'Connect Google Meet',async()=>{

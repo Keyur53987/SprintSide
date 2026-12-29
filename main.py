@@ -32,7 +32,7 @@ async def lifespan(app):
     startup_engine.dispose()
 
 
-app = FastAPI(title="TaskIQ", version="4.0.0", lifespan=lifespan, docs_url=None if config.PRODUCTION else "/docs", redoc_url=None, openapi_url=None if config.PRODUCTION else "/openapi.json")
+app = FastAPI(title="SprintSide", version="4.0.0", lifespan=lifespan, docs_url=None if config.PRODUCTION else "/docs", redoc_url=None, openapi_url=None if config.PRODUCTION else "/openapi.json")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 
 

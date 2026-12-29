@@ -1,7 +1,7 @@
-# Update the existing TaskIQ prototype on Render
+# Update the existing SprintSide prototype on Render
 
 Target service: https://ai-project-manager-f6yk.onrender.com
-Source: https://github.com/keyur53987/taskiq
+Source: https://github.com/Keyur53987/SprintSide
 Default repository branch verified: `master`.
 
 The owner confirmed that the prototype has no active users and no data that needs preserving. Start Phase 1 with a new empty PostgreSQL database. Do not run the legacy import command. No existing databases or files need to be deleted to make this work.
@@ -17,7 +17,7 @@ In Google Cloud Console, configure Google Auth Platform and an OAuth client of t
 - Application homepage/origin: `https://ai-project-manager-f6yk.onrender.com`.
 - Authorized redirect URI: `https://ai-project-manager-f6yk.onrender.com/api/auth/google/callback`.
 - Scopes: openid, email, profile only. No calendar access is needed.
-- While the consent screen is in Testing, add the Google accounts that will try TaskIQ as test users. Configure the publishing status for the intended audience before inviting the wider public.
+- While the consent screen is in Testing, add the Google accounts that will try SprintSide as test users. Configure the publishing status for the intended audience before inviting the wider public.
 
 Enter the following in the Render service's Environment page. Keep credentials in Render, never in GitHub or chat:
 
@@ -34,7 +34,7 @@ Keep any existing GEMINI_API_KEY secret if you want extraction later. It is not 
 
 ## Existing Python web service
 
-Repository: `https://github.com/keyur53987/taskiq`. Branch: `master`. Root directory: repository root.
+Repository: `https://github.com/Keyur53987/SprintSide`. Branch: `master`. Root directory: repository root.
 
 Build command:
 

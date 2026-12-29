@@ -62,7 +62,7 @@ python scripts/browser_smoke.py
 
 Migration `0002_meetings` adds meetings, proposals and an optional provenance link to existing tasks. Existing Phase 1 tasks stay unchanged and have no source link. Use the migration release procedure in SYSTEM_DESIGN.md; do not change the running production database until the matching code release is ready. Downgrade removes the Phase 2 sources/reviews and should not be used as a routine production rollback.
 
-For local Windows PostgreSQL verification, start Docker Desktop and run `scripts/test_postgres.ps1`. It creates a labeled disposable PostgreSQL 16 container with a loopback-only random port, runs tests in isolated schemas, and removes the container. CI also runs the suite against PostgreSQL 16. Never point TASKIQ_TEST_DATABASE_URL at the production database.
+For local Windows PostgreSQL verification, start Docker Desktop and run `scripts/test_postgres.ps1`. It creates a labeled disposable PostgreSQL 16 container with a loopback-only random port, runs tests in isolated schemas, and removes the container. CI also runs the suite against PostgreSQL 16. Never point SPRINTSIDE_TEST_DATABASE_URL at the production database.
 
 Browser smoke checks cover transcript upload, source preservation, Unicode highlighting, editing/accepting a proposal, rejecting another, board provenance links, mobile layout, and logout. Provider calls remain disabled in that smoke test.
 

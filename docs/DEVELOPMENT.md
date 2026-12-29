@@ -1,10 +1,10 @@
-# TaskIQ internal development reference
+# SprintSide internal development reference
 
-Maintainer reference for local development, verification, and operations. The repository README presents TaskIQ to its audience; release details live in this directory. Run the commands below from the repository root.
+Maintainer reference for local development, verification, and operations. The repository README presents SprintSide to its audience; release details live in this directory. Run the commands below from the repository root.
 
 Phase 4 adds a separate processing service: run `python scripts/delivery_worker.py` after the matching migration, using the same DB/provider configuration as the web app. Native Meet intake also needs the separate OAuth credentials and encryption key listed in [PHASE4.md](PHASE4.md). Do not treat a web-only deploy as an operational planner/intake release.
 
-TaskIQ turns meeting notes into reviewed project tasks. Phase 1 provides Google sign-in, private workspaces, projects, roles, invitations, and member assignments. Phase 2 adds saved meeting sources, transcript imports, source-backed task proposals and explicit review before task creation.
+SprintSide turns meeting notes into reviewed project tasks. Phase 1 provides Google sign-in, private workspaces, projects, roles, invitations, and member assignments. Phase 2 adds saved meeting sources, transcript imports, source-backed task proposals and explicit review before task creation.
 
 ## Run locally (Python 3.12)
 
@@ -26,7 +26,7 @@ Without credentials, protected APIs remain closed and the landing page explains 
 ## Using Phase 1
 
 1. Sign in, open **Workspace & account settings**, create a workspace, and add a project.
-2. Create invitation links for teammates' Google account emails. Share them yourself; TaskIQ does not send email. Links expire after seven days and can be revoked. They are shown only when generated. Reissuing an invitation invalidates the previous link.
+2. Create invitation links for teammates' Google account emails. Share them yourself; SprintSide does not send email. Links expire after seven days and can be revoked. They are shown only when generated. Reissuing an invitation invalidates the previous link.
 3. Invitees sign in with the exact invited email and explicitly accept. Acceptance is single-use and never changes an existing member's role.
 4. Add tasks manually, or open **Meetings & review** to save notes/transcripts, generate proposals when Gemini is enabled, and edit/accept/reject them. Accepted tasks link back to their meeting and exact source passage. Unknown names are not silently mapped to accounts.
 5. Admins manage roles/removal. The last Admin cannot be demoted or removed. Removal revokes access and clears assignments in that workspace.
@@ -69,7 +69,7 @@ Schedule cleanup hourly for expired OAuth flows, sessions, invitations and quota
 node --check static/app.js
 ```
 
-Set `TASKIQ_TEST_DATABASE_URL` to a **dedicated disposable PostgreSQL test database** to run the same tests there. Tests create/drop a unique schema per test; never use production. CI includes SQLite and PostgreSQL 16 tests, migration drift checks and JavaScript syntax checks.
+Set `SPRINTSIDE_TEST_DATABASE_URL` to a **dedicated disposable PostgreSQL test database** to run the same tests there. Tests create/drop a unique schema per test; never use production. CI includes SQLite and PostgreSQL 16 tests, migration drift checks and JavaScript syntax checks.
 
 Optional browser smoke: install Playwright and Chromium in your tooling Python, then run `python scripts/browser_smoke.py`. It uses the repo `.venv` to run an isolated server, seeds a test session directly into its temporary DB, and exercises the UI without adding a login bypass to the app. Screenshots/logs go under ignored `test-results/`. It does not test Google's live consent flow.
 

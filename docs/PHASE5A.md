@@ -8,7 +8,7 @@ Open **Team allocation**, choose up to 40 project tasks and a 1–62 day window,
 
 For example, a frontend task needs 12–16 hours. X has four hours left after another project's work; Y has 40. If both have the required skills and role, the upper-effort scenario proposes Y and explains X's shortfall. A prerequisite that cannot be scheduled still blocks that task.
 
-An admin can record a rationale and approve the feasible upper-effort rows in one batch. TaskIQ writes the assignees and daily reservations together and records a staffing decision. Existing deadlines still constrain scheduling. Scheduled start and finish dates are stored with the approved allocation.
+An admin can record a rationale and approve the feasible upper-effort rows in one batch. SprintSide writes the assignees and daily reservations together and records a staffing decision. Existing deadlines still constrain scheduling. Scheduled start and finish dates are stored with the approved allocation.
 
 Use **Project decisions** in the same tab to record a scope, staffing, schedule or technical choice. The entry keeps the reason, author, time, affected tasks and an optional published-plan link. For example, record “Defer payments” with the reason “The first launch uses invoices.” That decision becomes project history. Phase 6 will compare later requests with the approved plan and propose a reviewable revision.
 

@@ -1,16 +1,16 @@
-# TaskIQ
+# SprintSide
 
 ### From client goals to a delivery plan.
 
-TaskIQ is being built as an AI project manager for software teams. It connects client requirements, technical planning, team capacity and project execution so a delivery lead can decide what to build, who can deliver it, and what needs clarification.
+SprintSide is being built as an AI project manager for software teams. It connects client requirements, technical planning, team capacity and project execution so a delivery lead can decide what to build, who can deliver it, and what needs clarification.
 
-I am building TaskIQ around a simple problem: clients describe outcomes, while engineering teams need an executable plan. A request such as “let customers track their orders” still needs acceptance conditions, frontend and backend work, dependencies, estimates and someone accountable for approving the scope.
+I am building SprintSide around a simple problem: clients describe outcomes, while engineering teams need an executable plan. A request such as “let customers track their orders” still needs acceptance conditions, frontend and backend work, dependencies, estimates and someone accountable for approving the scope.
 
-## Why TaskIQ?
+## Why SprintSide?
 
 Turning a conversation into tickets is only one part of project management. The harder work is identifying what is missing, deciding the engineering approach, understanding workload and keeping commitments realistic as requirements change.
 
-TaskIQ brings that context together. AI proposes the work; the delivery lead reviews assumptions and approves commitments. The project retains the source and the reviewed plan so the team can understand why a task exists.
+SprintSide brings that context together. AI proposes the work; the delivery lead reviews assumptions and approves commitments. The project retains the source and the reviewed plan so the team can understand why a task exists.
 
 ## How the workflow works
 
@@ -34,7 +34,7 @@ flowchart LR
 
 > “Customers should be able to track their orders.”
 
-TaskIQ can propose the order-tracking requirement and ask which statuses customers should see. After that is clarified, the engineering plan can include an authorized order-status API, a tracking interface and appropriate testing, with the required roles and dependencies.
+SprintSide can propose the order-tracking requirement and ask which statuses customers should see. After that is clarified, the engineering plan can include an authorized order-status API, a tracking interface and appropriate testing, with the required roles and dependencies.
 
 The client can describe the outcome in their own words. The lead reviews what the AI inferred. Phase 5A adds a separate staffing review that recommends a teammate and working dates based on recorded skills and capacity.
 
@@ -66,6 +66,6 @@ The application uses **Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, Google
 
 ## Release scope
 
-Phases 1–4 are merged and deployed as a prototype. Phase 4 adds staged delivery planning and a native Google Meet connection. The prototype passed a live brief-to-task planning test and Google Meet consent with a registered test account. A real transcript import still needs an eligible meeting. Meet intake requires an available transcript and explicit account consent. The free prototype runs its job processor alongside the web app: processing pauses when the hosting instance sleeps and resumes when TaskIQ wakes. TaskIQ does not attend or record meetings.
+Phases 1–4 are merged and deployed as a prototype. Phase 4 adds staged delivery planning and a native Google Meet connection. The prototype passed a live brief-to-task planning test and Google Meet consent with a registered test account. A real transcript import still needs an eligible meeting. Meet intake requires an available transcript and explicit account consent. The free prototype runs its job processor alongside the web app: processing pauses when the hosting instance sleeps and resumes when SprintSide wakes. SprintSide does not attend or record meetings.
 
 Phase 5A is in review. A lead can compare staffing scenarios, approve feasible recommendations, and record the reason alongside project decisions. Controlled revisions of published plans, schedule-impact analysis and a joining meeting agent are planned. See the [product roadmap](docs/PRODUCT_ROADMAP.md).

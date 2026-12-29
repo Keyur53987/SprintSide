@@ -49,7 +49,7 @@ def generation_failure(error):
         return 'output_validation', 'The AI response did not match the required planning format. Retry or reduce the brief; no tasks were published.'
     if isinstance(error, HTTPException):
         if error.status_code == 429:
-            return 'application_quota', 'TaskIQ AI processing limits were reached. Wait for the quota window before retrying.'
+            return 'application_quota', 'SprintSide AI processing limits were reached. Wait for the quota window before retrying.'
         return 'context_or_access', 'Project context or access changed. Refresh the plan and review its context before retrying.'
     return 'validation_or_internal', 'Generation could not complete or failed validation. Check AI availability, access and project context, then retry.'
 

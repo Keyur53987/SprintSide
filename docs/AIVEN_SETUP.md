@@ -1,4 +1,4 @@
-# Aiven free PostgreSQL recovery for TaskIQ
+# Aiven free PostgreSQL recovery for SprintSide
 
 This runbook replaces the expired Render PostgreSQL dependency with a fresh Aiven Free service. The application stays on the existing Render web service `ai-project-manager` (`srv-d96d8e4vikkc73bmn0t0`). A new database starts empty; old Render data is not recovered by schema migrations.
 
@@ -6,7 +6,7 @@ This runbook replaces the expired Render PostgreSQL dependency with a fresh Aive
 
 Create one Aiven for PostgreSQL service on the **Free** plan in the owner's connected organization. Confirm free-plan availability and the service's actual cloud/region; the free plan may not allow region selection. Do not select a paid plan to obtain a specific region. Use the provider's service URI and CA certificate, obtained through authenticated access, without placing credentials in chat, source files or logs.
 
-The free plan currently has a 20-connection limit. TaskIQ now defaults to a pool of two persistent connections plus one overflow connection **per process**. Two Render web processes can therefore use at most six app connections. A future single background worker can use three more. Budget admin, migration, cleanup and additional replicas separately; do not confuse a per-process limit with a database-wide limit.
+The free plan currently has a 20-connection limit. SprintSide now defaults to a pool of two persistent connections plus one overflow connection **per process**. Two Render web processes can therefore use at most six app connections. A future single background worker can use three more. Budget admin, migration, cleanup and additional replicas separately; do not confuse a per-process limit with a database-wide limit.
 
 ## Render configuration
 
