@@ -34,6 +34,13 @@ def generation_failure(error):
         if code == 429:
             return 'provider_quota', 'The AI provider quota or rate limit was reached. Check project quota before retrying; no tasks were published.'
         if code == 400:
+            message = (error.message or '').casefold()
+            if 'user location is not supported' in message:
+                return 'provider_region', 'Gemini rejected this server location. Ask the operator to check supported regions and hosting configuration.'
+            if 'api key not valid' in message:
+                return 'provider_credentials', 'Gemini rejected the configured API key. Ask the operator to check the key in Render.'
+            if any(field in message for field in ('responseschema', 'responsejsonschema', 'response_schema', 'response_json_schema')):
+                return 'provider_schema', 'Gemini rejected the structured-output schema. Ask the operator to check the model’s supported schema fields.'
             return 'provider_request', 'The AI provider rejected the request. Ask the operator to check model and structured-output compatibility.'
         return 'provider_unavailable', 'The AI provider is temporarily unavailable. Retry later; no tasks were published.'
     if isinstance(error, (httpx.TimeoutException, TimeoutError)):
