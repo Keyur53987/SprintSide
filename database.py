@@ -298,6 +298,21 @@ class PlanRevision(Base):
     created_at: Mapped[int] = mapped_column(Integer)
 
 
+class DeliveryChange(Base):
+    __tablename__ = "delivery_changes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("delivery_plans.id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    data: Mapped[dict] = mapped_column(JSON)
+    __table_args__ = (
+        CheckConstraint("status IN ('Proposed','Scope accepted','Applied','Cancelled')", name="delivery_change_status"),
+        Index("ix_delivery_changes_project", "project_id", "created_at", "id"),
+    )
+
+
 class ProjectDecision(Base):
     __tablename__ = "project_decisions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)

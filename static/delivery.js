@@ -29,7 +29,7 @@ window.createDeliveryView=({api,report})=>{
             const [plans,reqs,meetState,firstMeetings]=await Promise.all([api(pbase+'/plans'),api(pbase+'/requirements'),api(wbase+'/meet'),api(pbase+'/meetings?limit=50')]);
             if(!valid())return;
             const editable=['Admin','Member'].includes(role),lead=role==='Admin';
-            root.replaceChildren(el('p','Review client requirements, resolve uncertainties, then approve an engineering plan. Published tasks remain unassigned until capacity-based allocation is available.','muted'));
+            root.replaceChildren(el('p','Review client requirements, resolve uncertainties, then approve an engineering plan. Use Team allocation to review staffing and working dates for published tasks.','muted'));
             if(sharedWorker)root.append(el('p','Prototype processing pauses while this free hosting instance is asleep. Opening SprintSide resumes queued work and transcript checks.','review-warning'));
             const list=el('section','','card');list.append(el('h2','Delivery plans'));root.append(list);
             const selector=field(list,'plan-choice','Select plan',planId,'text',[['','Choose a plan'],...plans.map(p=>[p.id,`${p.title} · ${p.status}`])]);
@@ -77,6 +77,10 @@ window.createDeliveryView=({api,report})=>{
                 if(p.error)detail.append(el('p',p.error,'review-warning'));
                 const source=el('details');source.append(el('summary','Original source'));source.append(el('pre',p.source_text,'source-text'));detail.append(source);
                 detail.append(action('Refresh this plan',()=>openPlan(p.id)));
+                if(p.status==='Published')detail.append(action('Review changes to published work',async()=>{
+                    await window.renderDeliveryChanges({api,report,parent:detail,projectId,plan:p,admin:lead,
+                        valid:()=>valid()&&selector.value===p.id&&detail.isConnected});
+                }));
                 detail.append(action('Review history',async()=>{
                     const rows=await api(`${pbase}/plans/${p.id}/history`);if(!valid()||selector.value!==p.id)return;
                     const history=el('section');history.append(el('h3','Plan history'));
