@@ -1,6 +1,6 @@
 # Phase 4: delivery planning and Google Meet intake
 
-Status: implemented on the Phase 4 review branch. Not merged or deployed by this work. Live Gemini output and live Google consent/transcript access remain release gates; automated provider tests use mocks. The integration has not been verified with an eligible real meeting account.
+Status: merged through PR #3 and deployed as a prototype, with a provider-diagnostic fix in PR #6. Google Meet consent is connected. Live planning verification and known limits are recorded in PHASE4_RELEASE.md. A real transcript import remains unverified: the owner had no eligible transcript for the release check.
 
 ## Product workflow
 
@@ -31,7 +31,7 @@ These are separate new-work plans. The planner does not reconcile a new meeting 
 - PostgreSQL stores queued/running state, stage, attempt, lease, immutable source/context snapshot and revision history. No Redis or external bot vendor is needed.
 - Run `python scripts/delivery_worker.py` as a separate long-running process with the same DB, provider and integration configuration as the web app. `--once` processes at most one plan job and one due meeting mapping, then exits. It is not an HTTP request worker.
 - Plan jobs have a 180-second lease and six attempts per stage. A process crash permits lease-expiry recovery; the version/lease prevents an old completion overwriting a newer result. Failure requires an explicit retry. Cancellation invalidates the in-flight result; it cannot recall a provider request already sent or its cost.
-- Each actual plan attempt uses the existing per-user/workspace AI quotas and per-process concurrency bound. One Gemini request is made per claimed stage attempt, with a 20-second HTTP timeout, no automatic function calling and at most 16,384 output tokens. A plan may need several attempts; quotas are not billing limits.
+- Each actual plan attempt uses the existing per-user/workspace AI quotas and per-process concurrency bound. Each claimed stage attempt sends one bounded request. On a Gemini HTTP 400, it can retry once with the JSON contract in the system instruction. Each request has a 20-second HTTP timeout and disables automatic function calling. TaskIQ validates the response before saving it. A plan may need several attempts; quotas are not billing limits.
 - Workspace locks serialize edits/publication with member removal. Transactions/connections are released during external calls. Membership, required Admin approval role and source/context versions are checked again before saving.
 - A context fingerprint covers project-profile version, selected requirement versions and existing task descriptions/status/assignments/deadlines. Context changes block further generation/approval/publication and retain the old draft for comparison; the user creates a fresh plan. This favors explicit review over silent reuse of stale assumptions.
 - Publication creates tasks, their plan attribution, estimates and task dependencies in one transaction. A unique `(delivery_plan_id, plan_item_key)` guard protects against duplicate task creation. Deleted published tasks do not get re-created on replay. Requested effort remains an estimate, not a capacity reservation.
@@ -75,12 +75,12 @@ Stopping a mapping or disconnecting prevents in-flight imports from committing t
 
 Migration `0004_delivery` adds delivery plans/revisions, Meet consent/connections/mappings/imports, indexes and nullable task provenance fields. Existing Phase 1–3 records are preserved. The matching web app and worker require this revision. Apply migrations before starting the matching processes. Downgrade removes Phase 4 records and task provenance; it is not a routine rollback strategy.
 
-No production settings or paid worker services were created by this change. Before enabling the release:
+The optional `RUN_DELIVERY_WORKER=true` prototype mode supervises a worker alongside one web process on the existing instance; see PHASE4_RELEASE.md. No paid worker service is created. Processing pauses during free-host sleep. Before enabling the release:
 
 1. Confirm staging/production DB backup and the migration/startup release procedure.
 2. Configure an available Gemini model, run authorized live planning on a representative brief, and review output quality/cost. Do not assume mocked tests prove model availability or useful engineering breakdowns.
 3. Configure the separate Meet OAuth client, encryption key and intended consent audience. Test successful consent, another-account rejection, absent transcripts, expired/revoked permissions and an eligible real meeting import.
-4. Deploy the dedicated worker with a bounded process count and shutdown handling. It honors SIGTERM/SIGINT, completes the current bounded work where possible, and stops claiming work. Forced termination is recovered through leases; no process-local background thread is relied on for durability.
+4. Deploy the worker with a bounded process count and shutdown handling, either in the explicit shared prototype mode or on separate compute. It honors SIGTERM/SIGINT, completes the current bounded work where possible, and stops claiming work. Forced termination is recovered through leases; no process-local background thread is relied on for durability.
 5. Verify source → requirements review → technical review → publication → task/estimate links on the deployed app. Monitor queue age, Needs attention states, provider spend, latency and database pressure before inviting more teams.
 
 ## Evidence and evaluation

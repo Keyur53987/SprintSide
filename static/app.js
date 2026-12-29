@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const $ = id => document.getElementById(id);
     let csrf = '', user = null, workspaces = [], members = [], tasks = [];
     let workspaceId = '', projectId = '', cursor = null, generation = 0;
-    let boardController = null, aiEnabled = false;
+    let boardController = null, aiEnabled = false, sharedWorker = false;
     let meetings = [], meetingCursor = null, meetingId = '', meetingData = null;
     let meetingRequest = 0, meetingListRequest = 0, sourceFilename = '';
     let meetingSaveKey = '', meetingSaveBody = '', proposalSaveKey = '', proposalSaveBody = '';
@@ -19,8 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const planningView = window.createPlanningView({api, report});
     const deliveryView = window.createDeliveryView({api, report});
     const allocationView = window.createAllocationView({api, report});
-    const openAllocation = () => allocationView.open({projectId});
-    const openDelivery = (planId = '') => deliveryView.open({workspaceId, projectId, role: role(), userId: user.id, aiEnabled, planId});
+    const openAllocation = () => allocationView.open({projectId, role: role()});
+    const openDelivery = (planId = '') => deliveryView.open({workspaceId, projectId, role: role(), userId: user.id, aiEnabled, sharedWorker, planId});
     const openPlanning = () => planningView.open({workspaceId, projectId, role: role(), userId: user.id});
     $('refresh-planning').addEventListener('click', handle(openPlanning));
     $('open-delivery').addEventListener('click', handle(async () => { activateTab('tab-delivery'); await openDelivery(); }));
@@ -486,7 +486,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
 
     handle(async () => {
-        const cfg = await api('/api/auth/config'); aiEnabled = cfg.ai_enabled; show('google-login', cfg.google_enabled);
+        const cfg = await api('/api/auth/config'); aiEnabled = cfg.ai_enabled; sharedWorker = cfg.shared_worker; show('google-login', cfg.google_enabled);
         $('login-help').textContent = cfg.google_enabled ? 'Google is used only to verify your identity. Calendar access is not requested.' : 'Google sign-in is not configured on this installation yet.';
         show('invite-panel', !!sessionStorage.getItem('taskiq_invite'));
         const response = await fetch('/api/auth/me', {credentials: 'same-origin'});

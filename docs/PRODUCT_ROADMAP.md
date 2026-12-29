@@ -1,6 +1,6 @@
 # TaskIQ product direction and phased delivery plan
 
-Status: Phases 1–3 are merged. Phase 4 delivery planning and an initial native Google Meet intake connector are implemented on a review branch, not yet released; see PHASE4.md for actual scope and live-verification gates. Phase 5A read-only allocation previews are implemented on their own branch; approved staffing, reconciliation and meeting attendance remain planned. This plan supersedes the earlier transcript-first and informal phase proposals.
+Status: Phases 1–4 are merged and deployed as a prototype; see PHASE4.md and PHASE4_RELEASE.md for verification evidence and limitations. Native Meet consent is connected; real transcript import remains unverified because no eligible transcript was available. Automatic staffing, reconciliation and meeting attendance remain planned. This plan supersedes the earlier transcript-first and informal phase proposals.
 
 ## Product promise
 
@@ -37,9 +37,9 @@ The main product surface becomes a project delivery overview: requirement covera
 | 1. Workspace foundation | Identity, projects, roles, team membership and tasks | Existing live foundation |
 | 2. Evidence and review foundation | Retained meeting text, source-linked proposals and explicit review | Merged |
 | 3. Project and team model | Enough context to plan real software work and measure capacity | Merged |
-| 4. Requirements-to-delivery planner | A client request becomes a reviewable technical plan | Implemented on review branch; live quality/release checks pending |
-| 5A. Capacity-aware allocation | Review owner/date recommendations against cross-project capacity | Preview increment implemented; approval/reservations pending |
-| 5B. Connected meeting intake | Available meeting transcripts enter the right project automatically | Initial Google Meet connector brought into Phase 4; live consent/import and deployment pending |
+| 4. Requirements-to-delivery planner | A client request becomes a reviewable technical plan | Merged and deployed as a prototype; see release evidence |
+| 5A. Capacity-aware allocation | Review and approve staffing against cross-project capacity and record project decisions | Implementation on review branch |
+| 5B. Connected meeting intake | Available meeting transcripts enter the right project automatically | Initial connector deployed in Phase 4; consent connected, real transcript import still unverified |
 | 6. Delivery monitoring and replanning | New information produces an explainable plan revision | Planned |
 | 7. TaskIQ meeting participant | Our own agent attends supported meetings and supplies their content | Separate platform and operating-cost gate |
 
@@ -101,6 +101,7 @@ On a lead-reviewed set of representative project briefs, inspect requirement cov
 - Recommend an owner and planned time window, with alternatives and an explanation. Prefer fit and feasibility before secondary preferences such as continuity or workload balance.
 - Let the lead compare scope reduction, reassignment, staffing or deadline changes when the requested plan cannot fit.
 - Reserve capacity only when an allocation is approved. Recheck capacity and plan versions at publication so two simultaneous approvals cannot reserve the same time twice. Keep locked commitments stable unless a proposed revision is approved.
+- Record what was decided, why, who recorded it, and which project tasks or delivery plan it affects. Save staffing approvals in the same decision history.
 
 ### Example
 
@@ -137,6 +138,7 @@ Once connected and mapped, the routine workflow should be meeting completion →
 ### Deliverables
 
 - Compare new client requirements and progress updates with the approved plan. Propose new work, changed acceptance criteria, completion, reopening or removal without silently overwriting commitments.
+- Use the existing decision history when reconciling new requests with approved scope, and link the proposed revision to decisions it changes.
 - Track actual progress, remaining effort, blocked dependencies and stale updates. Explain schedule risk using recorded data; do not claim prediction accuracy before it is measured.
 - Show the impact of a scope change on affected tasks, people, project reservations and milestones, including other projects affected by shared capacity.
 - Generate a versioned proposed revision with before/after differences and reasons. Distinguish client scope approval from internal engineering/allocation approval; record the accountable approver for each.
@@ -184,6 +186,6 @@ Measure whether a delivery lead gets a useful plan faster, how much of the gener
 
 ## Immediate implementation boundary
 
-Review and validate the Phase 4 branch: exercise representative live planning, configure/test Meet consent with an eligible account, and deploy the durable worker with matching schema/configuration. Once that release is verified, proceed to Phase 5A capacity-aware owner/date recommendations. Do not present the implemented planner as tested live inference or the connector as guaranteed transcript availability.
+Validate Phase 5A approval against shared workload on the review branch. Phase 4 transcript intake still needs a live test with an eligible transcript.
 
 Do not start with autonomous coding, employee scoring, a general-purpose chat assistant or a meeting bot as the main product. The first meaningful product milestone is a delivery lead approving a useful engineering plan; the next is approving a feasible team allocation.
