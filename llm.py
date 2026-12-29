@@ -15,6 +15,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 logger = logging.getLogger(__name__)
@@ -146,7 +147,7 @@ def summarize_project_status(tasks: list[dict]) -> str:
 
 
 def generate_delivery_stage(stage: str, source: str, context: dict, reviewed: dict) -> dict:
-    """One bounded structured request. Durable job retry is owned by the worker."""
+    """Generate and validate a planning stage, with one compatibility retry."""
     from delivery_schema import RequirementsOutput, TechnicalOutput
     schema = RequirementsOutput if stage == 'requirements' else TechnicalOutput
     instruction = (
@@ -177,11 +178,37 @@ def generate_delivery_stage(stage: str, source: str, context: dict, reviewed: di
         )
     client = _get_client()
     try:
-        response = client.models.generate_content(
-            model=os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
-            contents=json.dumps({'source':source,'project_context':context,'reviewed_requirements':reviewed},ensure_ascii=False),
-            config=types.GenerateContentConfig(system_instruction=instruction,response_mime_type='application/json',response_json_schema=schema.model_json_schema(),
-                max_output_tokens=16384,automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True)))
+        model = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')
+        contents = json.dumps({'source': source, 'project_context': context, 'reviewed_requirements': reviewed}, ensure_ascii=False)
+        json_schema = schema.model_json_schema()
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=instruction,
+                    response_mime_type='application/json',
+                    response_json_schema=json_schema,
+                    max_output_tokens=16384,
+                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                ),
+            )
+        except APIError as error:
+            if error.code != 400:
+                raise
+            logger.info('Retrying planning with an inline JSON output contract')
+            response = client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=(
+                        instruction + '\nReturn only a JSON object without Markdown fences. '
+                        'The object must follow this JSON Schema:\n' + json.dumps(json_schema)
+                    ),
+                    max_output_tokens=8192,
+                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                ),
+            )
         return schema.model_validate_json(response.text).model_dump(mode='json')
     finally:
         client.close()
