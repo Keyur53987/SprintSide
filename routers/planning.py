@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import select, func, delete
 from sqlalchemy.orm import Session
 from database import (get_db, Project, Task, User, Membership, Meeting, ProjectProfile,
-                      Requirement, TeamProfile, TimeOff, WorkEstimate, CapacityReservation)
+                      Requirement, TeamProfile, TimeOff, WorkEstimate, CapacityReservation, TaskReservation)
 from security import Identity, identity, membership, project_access, mutation_limit, now
 from routers.tasks import writable, find_task
 
@@ -313,6 +313,11 @@ def capacity(workspace_id: str, start: date, end: date, auth: Identity = Depends
     profiles = {p.user_id: p for p in db.scalars(select(TeamProfile).where(TeamProfile.workspace_id == workspace_id))}
     leave = {(t.user_id, t.day) for t in db.scalars(select(TimeOff).where(TimeOff.workspace_id == workspace_id, TimeOff.day >= start, TimeOff.day <= end))}
     reservations = list(db.scalars(select(CapacityReservation).where(CapacityReservation.workspace_id == workspace_id, CapacityReservation.day >= start, CapacityReservation.day <= end)))
+    committed = {}
+    for uid, day, minutes in db.execute(select(TaskReservation.user_id, TaskReservation.day, func.sum(TaskReservation.minutes)).
+            where(TaskReservation.workspace_id == workspace_id, TaskReservation.day.between(start, end)).
+            group_by(TaskReservation.user_id, TaskReservation.day)):
+        committed[uid, day] = minutes
     projects = {p.id: p.name for p in db.scalars(select(Project).where(Project.workspace_id == workspace_id))}
     # Aggregate in SQL: task volume does not create an unbounded Python result.
     workload = db.execute(select(Task.assignee_id, Task.project_id, func.count(Task.id), func.count(WorkEstimate.task_id), func.min(WorkEstimate.updated_at),
@@ -327,15 +332,17 @@ def capacity(workspace_id: str, start: date, end: date, auth: Identity = Depends
         daily = []
         for d in dates:
             available = (0 if (u.id, d) in leave else data.get("weekly_minutes", [0]*7)[d.weekday()]) if profile else None
-            reserved = sum(r.minutes for r in own if r.day == d)
+            task_minutes = committed.get((u.id, d), 0)
+            reserved = sum(r.minutes for r in own if r.day == d) + task_minutes
             daily.append({"day": d.isoformat(), "calendar_minutes": available, "reserved_minutes": reserved,
+                          "task_reserved_minutes": task_minutes,
                           "unreserved_minutes": None if available is None else available-reserved, "time_off": (u.id, d) in leave})
         unknown = sum(total-estimated for uid, _, total, estimated, _, _, _ in workload if uid == u.id)
         stale = any(updated is not None and updated < now()-7*86400 for uid, _, _, _, updated, _, _ in workload if uid == u.id)
         rows.append({"id": u.id, "name": u.name, "calendar_configured": bool(profile), "timezone": data.get("timezone"),
                      "skills": data.get("skills", []), "delivery_role": data.get("delivery_role", ""),
                      "daily": daily, "calendar_minutes": sum(d["calendar_minutes"] or 0 for d in daily) if profile else None,
-                     "reserved_minutes": sum(r.minutes for r in own), "unknown_estimate_tasks": unknown, "stale_estimates": stale,
+                     "reserved_minutes": sum(d["reserved_minutes"] for d in daily), "unknown_estimate_tasks": unknown, "stale_estimates": stale,
                      "unfinished_tasks": sum(total for uid, _, total, _, _, _, _ in workload if uid == u.id),
                      "project_workload": [{"project_id": pid, "project_name": projects[pid], "unfinished_tasks": total,
                                            "unknown_estimate_tasks": total-estimated, "remaining_min_minutes": low or 0, "remaining_max_minutes": high or 0}
@@ -343,4 +350,4 @@ def capacity(workspace_id: str, start: date, end: date, auth: Identity = Depends
                      "reservations": [{"project_id": r.project_id, "project_name": projects[r.project_id], "day": r.day.isoformat(), "minutes": r.minutes, "version": r.version} for r in own]})
     return {"start": start.isoformat(), "end": end.isoformat(), "members": rows,
             "unassigned_tasks": sum(total for uid, _, total, _, _, _, _ in workload if uid is None),
-            "note": "Dates use each member's local calendar. Unreserved time is not a delivery promise: estimates are not scheduled reservations. All unfinished tasks across the workspace are counted regardless of deadline."}
+            "note": "Dates use each member’s local calendar. Reserved time includes approved task allocations and manual project reservations. Unreserved time can still be needed for unscheduled work."}

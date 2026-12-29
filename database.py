@@ -298,6 +298,35 @@ class PlanRevision(Base):
     created_at: Mapped[int] = mapped_column(Integer)
 
 
+class ProjectDecision(Base):
+    __tablename__ = "project_decisions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    plan_id: Mapped[str | None] = mapped_column(ForeignKey("delivery_plans.id", ondelete="SET NULL"))
+    actor_name: Mapped[str] = mapped_column(String(120))
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(160))
+    rationale: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[int] = mapped_column(Integer)
+    details: Mapped[dict] = mapped_column(JSON)
+    __table_args__ = (Index("ix_decisions_project_history", "project_id", "created_at", "id"),)
+
+
+class TaskReservation(Base):
+    __tablename__ = "task_reservations"
+    task_id: Mapped[int] = mapped_column(ForeignKey("project_tasks.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(36))
+    user_id: Mapped[str] = mapped_column(String(36))
+    minutes: Mapped[int] = mapped_column(Integer)
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id", "user_id"], ["memberships.workspace_id", "memberships.user_id"], ondelete="CASCADE"),
+        CheckConstraint("minutes > 0 AND minutes <= 1440", name="task_reservation_minutes"),
+        Index("ix_task_reservations_window", "workspace_id", "day"),
+    )
+
+
 class MeetConnection(Base):
     __tablename__ = "meet_connections"
     workspace_id: Mapped[str] = mapped_column(String(36), primary_key=True)

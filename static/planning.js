@@ -51,7 +51,7 @@ window.createPlanningView = ({api, report}) => {
                 api(`${pbase}/context`), api(`${pbase}/requirements`), api(`${wbase}/planning-team`), api(`${pbase}/estimates`), api(`${wbase}/projects`), meetingChoices()
             ]);
             if (!valid()) return;
-            root.replaceChildren(node('p', 'Build the context for a realistic delivery plan. Estimates and reservations are entered by the team; AI planning and automatic assignment come in later phases.', 'muted'));
+            root.replaceChildren(node('p', 'Set up the team’s skills, working calendars, estimates and dependencies for delivery planning and allocation.', 'muted'));
             const editable = ['Admin', 'Member'].includes(role);
             let contextVersion = context.version;
             const pf = form(root, 'Project overview', editable, async values => {

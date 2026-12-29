@@ -5,11 +5,11 @@ from threading import BoundedSemaphore
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select, func
+from sqlalchemy import delete, select, func
 from sqlalchemy.orm import Session
 import llm
 import config
-from database import get_db, Task, User, Membership, WorkEstimate
+from database import get_db, Task, User, Membership, WorkEstimate, TaskReservation
 from security import Identity, identity, project_access, membership, mutation_limit, rate_limit
 
 router = APIRouter(prefix="/api/projects/{project_id}/tasks", tags=["tasks"])
@@ -167,6 +167,10 @@ def update_task(project_id: str, task_id: int, body: TaskUpdate, auth: Identity 
     if "owner" in data and task.assignee_id and "assignee_id" not in data:
         data["assignee_id"] = None
     assignment(db, project.workspace_id, data)
+    if (data.get("status") == "Done" or
+        data.get("assignee_id", task.assignee_id) != task.assignee_id or
+        data.get("due_date", task.due_date) != task.due_date):
+        db.execute(delete(TaskReservation).where(TaskReservation.task_id == task.id))
     for key, value in data.items():
         setattr(task, key, value)
     db.commit()
