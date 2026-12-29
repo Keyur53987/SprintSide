@@ -11,7 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from sqlalchemy import text
 import config
 from database import engine
-from routers import auth, workspaces, tasks, meetings, planning, delivery, meet_intake, allocation
+from routers import auth, workspaces, tasks, meetings, planning, delivery, meet_intake, allocation, changes
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -26,7 +26,7 @@ async def lifespan(app):
     # Fail before serving traffic when migrations have not been applied.
     with startup_engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        if version != "0006_meet_controls":
+        if version != "0007_changes":
             raise RuntimeError("Apply database migrations: alembic upgrade head")
     yield
     startup_engine.dispose()
@@ -95,6 +95,7 @@ app.include_router(planning.router)
 app.include_router(allocation.router)
 app.include_router(delivery.router)
 app.include_router(meet_intake.router)
+app.include_router(changes.router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 

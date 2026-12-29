@@ -40,7 +40,7 @@ The main product surface becomes a project delivery overview: requirement covera
 | 4. Requirements-to-delivery planner | A client request becomes a reviewable technical plan | Merged and deployed as a prototype; see release evidence |
 | 5A. Capacity-aware allocation | Review staffing alternatives, reschedule unstarted work and record decisions | Implementation complete for the prototype; real-team evaluation pending |
 | 5B. Connected meeting intake | Discover and map recent Meet conferences, import transcripts and recover failures | Implementation complete for Google Meet; eligible live transcript required for verification |
-| 6. Delivery monitoring and replanning | New information produces an explainable plan revision | Planned |
+| 6. Delivery monitoring and replanning | New information produces an explainable plan revision | First increment on review branch; see PHASE6.md |
 | 7. SprintSide meeting participant | Our own agent attends supported meetings and supplies their content | Separate platform and operating-cost gate |
 
 Phases 5A and 5B may proceed independently once their prerequisites are ready. Transcript integration discovery starts during Phase 3, rather than waiting until the planning engine is finished. Do not delay the core planner for a meeting bot or market manual transcript entry as the finished product.
@@ -134,6 +134,8 @@ Choose one platform first after checking its current transcript availability, ac
 Once connected and mapped, the routine workflow should be meeting completion → draft requirement/plan changes ready for the lead. Pasting a transcript remains a fallback rather than recurring user work.
 
 ## Phase 6 — Delivery monitoring and controlled replanning
+
+The first increment adds explicit review and approval of changes to existing published tasks. The subsequent increments and limitations are recorded in PHASE6.md. Real-world acceptance evidence is tracked in REAL_WORLD_VALIDATION.md.
 
 ### Deliverables
 
