@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
         activateTab('tab-delivery');
         await openDelivery(planId);
     }});
-    const openAllocation = () => allocationView.open({projectId, role: role()});
+    const openAllocation = () => allocationView.open({projectId, workspaceId, role: role()});
     const openDelivery = (planId = '') => deliveryView.open({workspaceId, projectId, role: role(), userId: user.id, aiEnabled, sharedWorker, planId});
     const openPlanning = () => planningView.open({workspaceId, projectId, role: role(), userId: user.id});
     $('refresh-planning').addEventListener('click', handle(openPlanning));

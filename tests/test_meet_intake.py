@@ -216,3 +216,87 @@ def test_replaced_poll_claim_cannot_save(client,meet_setup,store,monkeypatch):
     monkeypatch.setattr('meet_provider.next_transcript',fetch)
     process_one_mapping()
     with store() as db:assert db.scalar(select(func.count()).select_from(Meeting))==0
+
+
+def test_failed_sync_stops_after_six_attempts_and_can_be_retried(client,meet_setup,store,monkeypatch):
+    _,w,_=meet_setup
+    mid=mapping(client,meet_setup)
+    def fail(*args): raise ValueError('provider temporarily unavailable')
+    monkeypatch.setattr('meet_provider.refresh',fail)
+    for _ in range(6):
+        with store.begin() as db: db.get(MeetMapping,mid).next_sync=0
+        assert process_one_mapping()
+    with store.begin() as db:
+        row=db.get(MeetMapping,mid)
+        assert not row.active and row.failures==6 and row.next_sync>row.last_sync
+        row.last_sync=0
+    assert client.post(f"/api/workspaces/{w['id']}/meet-mappings/{mid}/retry").status_code==204
+    with store() as db:
+        row=db.get(MeetMapping,mid)
+        assert row.active and row.failures==0
+
+
+def test_purge_unused_import_keeps_deduplication_marker(client,meet_setup,store,monkeypatch):
+    _,_,p=meet_setup
+    mid=mapping(client,meet_setup)
+    monkeypatch.setattr('meet_provider.refresh',lambda token:'test-access')
+    monkeypatch.setattr('meet_provider.next_transcript',lambda *args:{'name':'conferenceRecords/c1/transcripts/t1','source':'Customers need accessible order tracking.','day':datetime.now(timezone.utc).date()})
+    process_one_mapping()
+    path=f"/api/projects/{p['id']}/meet-imports"
+    imported=client.get(path).json()
+    assert len(imported)==1
+    assert client.delete(path+'/'+imported[0]['meeting_id']).status_code==204
+    with store.begin() as db:
+        assert db.scalar(select(func.count()).select_from(Meeting))==0
+        assert db.scalar(select(func.count()).select_from(DeliveryPlan))==0
+        assert db.get(MeetImport,(mid,'conferenceRecords/c1/transcripts/t1')).meeting_id is None
+        db.get(MeetMapping,mid).next_sync=0
+    process_one_mapping()
+    assert client.get(path).json()==[]
+
+
+def test_recent_discovery_checks_generation_after_provider_response(client,meet_setup,store,monkeypatch):
+    user,w,_=meet_setup
+    monkeypatch.setattr('meet_provider.refresh',lambda token:'test-access')
+    def discover(*args):
+        with store.begin() as db:db.get(MeetConnection,(w['id'],user['id'])).generation=str(uuid4())
+        return {'meetings':[],'has_more':False}
+    monkeypatch.setattr('meet_provider.recent_meetings',discover)
+    assert client.post(f"/api/workspaces/{w['id']}/meet/recent").status_code==409
+
+
+def test_recent_provider_uses_existing_scope_and_bounds_response(monkeypatch):
+    calls=[]
+    def fake(request):
+        calls.append(str(request.url))
+        assert request.url.host=='meet.googleapis.com'
+        if request.url.path.endswith('/conferenceRecords'):
+            assert request.url.params['pageSize']=='5'
+            return httpx.Response(200,json={'conferenceRecords':[
+                {'space':'spaces/s1','startTime':'2026-12-29T09:00:00Z','endTime':'2026-12-29T10:00:00Z'},
+                {'space':'spaces/s1','startTime':'2026-12-28T09:00:00Z'}],'nextPageToken':'more'})
+        return httpx.Response(200,json={'meetingCode':'abc-defg-hij'})
+    original=httpx.Client
+    monkeypatch.setattr(meet_provider.httpx,'Client',lambda **kwargs:original(transport=httpx.MockTransport(fake),**kwargs))
+    result=meet_provider.recent_meetings('test-access',1)
+    assert len(calls)==2 and result['has_more']
+    assert result['meetings'][0]['meeting_code']=='abc-defg-hij'
+    assert result['meetings'][0]['ended'] and not result['meetings'][1]['ended']
+
+
+def test_purge_protects_published_sources_and_viewer_access(client,meet_setup,store,monkeypatch,account):
+    _,w,p=meet_setup
+    mapping(client,meet_setup)
+    monkeypatch.setattr('meet_provider.refresh',lambda token:'test-access')
+    monkeypatch.setattr('meet_provider.next_transcript',lambda *args:{'name':'conferenceRecords/c1/transcripts/t1','source':'Customers need accessible order tracking.','day':datetime.now(timezone.utc).date()})
+    process_one_mapping()
+    with store.begin() as db:
+        plan=db.scalar(select(DeliveryPlan))
+        plan.status='Published'
+        source_id=plan.meeting_id
+    path=f"/api/projects/{p['id']}/meet-imports/{source_id}"
+    assert client.delete(path).status_code==409
+    viewer=account('read-only@example.com')
+    with store.begin() as db:db.add(Membership(workspace_id=w['id'],user_id=viewer['id'],role='Viewer'))
+    assert client.delete(path).status_code==403
+    with store() as db:assert db.get(Meeting,source_id) is not None

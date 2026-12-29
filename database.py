@@ -362,6 +362,8 @@ class MeetMapping(Base):
     claim_id: Mapped[str] = mapped_column(String(36), default="")
     status: Mapped[str] = mapped_column(String(24), default="Waiting")
     error: Mapped[str] = mapped_column(String(300), default="")
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    last_sync: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[int] = mapped_column(Integer)
     __table_args__ = (
         ForeignKeyConstraint(["workspace_id", "user_id"], ["memberships.workspace_id", "memberships.user_id"], ondelete="CASCADE"),
@@ -374,5 +376,5 @@ class MeetImport(Base):
     __tablename__ = "meet_imports"
     mapping_id: Mapped[str] = mapped_column(ForeignKey("meet_mappings.id", ondelete="CASCADE"), primary_key=True)
     transcript_name: Mapped[str] = mapped_column(String(300), primary_key=True)
-    meeting_id: Mapped[str] = mapped_column(ForeignKey("meetings.id", ondelete="CASCADE"))
+    meeting_id: Mapped[str | None] = mapped_column(ForeignKey("meetings.id", ondelete="SET NULL"), nullable=True)
     content_hash: Mapped[str] = mapped_column(String(64))

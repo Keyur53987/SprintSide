@@ -255,6 +255,17 @@ with SessionLocal.begin() as db:
             page.get_by_role('button',name='Approve upper-effort allocation (1)',exact=True).click()
         assert approval.value.ok, approval.value.text()
         page.get_by_role('heading',name='Allocation approved',exact=True).wait_for()
+        page.get_by_label('Preferred teammate',exact=True).select_option(label='Available frontend engineer')
+        page.get_by_label('Review a new allocation for this task',exact=True).check()
+        page.locator('#allocation-start').fill((allocation_start + timedelta(days=7)).isoformat())
+        page.locator('#allocation-end').fill((allocation_start + timedelta(days=13)).isoformat())
+        with page.expect_response(lambda r:r.url.endswith('/allocation/preview')):
+            page.get_by_role('button',name='Compare allocations',exact=True).click()
+        page.get_by_label('Reason for accepting these assignments').fill('Client agreed to move this work to the next week.')
+        with page.expect_response(lambda r:r.url.endswith('/allocation/approve')) as revised:
+            page.get_by_role('button',name='Approve upper-effort allocation (1)',exact=True).click()
+        assert revised.value.ok,revised.value.text()
+        page.get_by_role('heading',name='Allocation revised',exact=True).wait_for()
         page.get_by_label('What was decided?').fill('Defer payment integration')
         page.get_by_label('Why?',exact=True).fill('The client chose invoicing for the first release.')
         page.get_by_label('Published delivery plan (optional)').select_option(label='Order delivery')

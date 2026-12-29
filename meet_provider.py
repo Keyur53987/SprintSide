@@ -74,3 +74,23 @@ def next_transcript(access_token,meeting_code,since,seen):
                     raise ValueError('Transcript is empty or unavailable')
                 return {'name':name,'source':source,'day':datetime.fromisoformat(conference['startTime'].replace('Z','+00:00')).date()}
     return None
+
+
+def recent_meetings(access_token, since):
+    """List a bounded page of recent conferences, without reading their content."""
+    since_iso = datetime.fromtimestamp(since, timezone.utc).isoformat().replace('+00:00', 'Z')
+    with httpx.Client(timeout=10, follow_redirects=False, headers={'Authorization': 'Bearer '+access_token}) as client:
+        response = client.get('https://meet.googleapis.com/v2/conferenceRecords',
+                              params={'filter': f'start_time >= "{since_iso}"', 'pageSize': 5})
+        response.raise_for_status()
+        data = response.json()
+        meetings, spaces = [], {}
+        for record in data.get('conferenceRecords', [])[:5]:
+            space = resource(record.get('space'), r'spaces/[A-Za-z0-9_-]+')
+            if space not in spaces:
+                result = client.get('https://meet.googleapis.com/v2/'+space)
+                result.raise_for_status()
+                spaces[space] = resource(result.json().get('meetingCode'), r'[a-z]{3}-[a-z]{4}-[a-z]{3}')
+            meetings.append({'meeting_code': spaces[space], 'start': record.get('startTime', ''),
+                             'ended': bool(record.get('endTime'))})
+        return {'meetings': meetings, 'has_more': bool(data.get('nextPageToken'))}

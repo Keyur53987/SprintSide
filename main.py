@@ -26,7 +26,7 @@ async def lifespan(app):
     # Fail before serving traffic when migrations have not been applied.
     with startup_engine.connect() as connection:
         version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        if version != "0005_allocation":
+        if version != "0006_meet_controls":
             raise RuntimeError("Apply database migrations: alembic upgrade head")
     yield
     startup_engine.dispose()

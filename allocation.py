@@ -15,7 +15,8 @@ def norm(value):
     return value.strip().casefold()
 
 
-def scenarios(snapshot, selected, start, end, timestamp):
+def scenarios(snapshot, selected, start, end, timestamp, *, owners=None, reschedule_ids=(), deadlines=None):
+    owners, deadlines = owners or {}, deadlines or {}
     days = [start + timedelta(days=i) for i in range((end-start).days+1)]
     tasks = {t['id']: t for t in snapshot['tasks']}
     people = {p['id']: p for p in snapshot['people']}
@@ -23,6 +24,8 @@ def scenarios(snapshot, selected, start, end, timestamp):
     chosen = set(selected)
     task_reserved, by_day = {}, {}
     for r in snapshot.get('task_reservations', []):
+        if r['task_id'] in reschedule_ids or not start.isoformat() <= r['day'] <= end.isoformat():
+            continue
         task_reserved[r['task_id']] = task_reserved.get(r['task_id'], 0) + r['minutes']
         key = (r['user_id'], r['day'])
         by_day[key] = by_day.get(key, 0) + r['minutes']
@@ -31,7 +34,7 @@ def scenarios(snapshot, selected, start, end, timestamp):
     background, unknown, stale = {}, set(), set()
     for t in tasks.values():
         uid = t['assignee_id']
-        if not uid or t['status'] == 'Done':
+        if not uid or t['status'] == 'Done' or t['id'] in reschedule_ids:
             continue
         estimate = estimates.get(t['id'])
         if not estimate:
@@ -77,7 +80,7 @@ def scenarios(snapshot, selected, start, end, timestamp):
                 t, e = tasks[tid], estimates.get(tid)
                 row = {'task_id': tid, 'status': 'Blocked', 'candidates': []}
                 result[tid] = row
-                if t['status'] != 'To Do' or t['assignee_id'] or t['owner'].strip():
+                if t['status'] != 'To Do' or ((t['assignee_id'] or t['owner'].strip()) and tid not in reschedule_ids):
                     row['reason'] = 'Existing owner or started/completed work is kept unchanged.'
                     continue
                 if not e or e['updated_at'] < timestamp-7*86400:
@@ -91,10 +94,11 @@ def scenarios(snapshot, selected, start, end, timestamp):
                     row['reason'] = 'No remaining effort; clarify whether the task is complete.'
                     continue
                 deadline = end
-                if t.get('due_date'):
+                due_date = deadlines[tid].isoformat() if tid in deadlines else t.get('due_date')
+                if due_date:
                     try:
-                        task_date = date.fromisoformat(t['due_date'])
-                        if task_date.isoformat() != t['due_date']:
+                        task_date = date.fromisoformat(due_date)
+                        if task_date.isoformat() != due_date:
                             raise ValueError('Non-canonical date')
                         deadline = min(deadline, task_date)
                     except ValueError:
@@ -112,7 +116,9 @@ def scenarios(snapshot, selected, start, end, timestamp):
                     p = person['profile']
                     c = {'user_id': uid, 'name': person['name'], 'fits': False, 'available_minutes': None, 'shortfall_minutes': None}
                     row['candidates'].append(c)
-                    if person['workspace_role'] == 'Viewer':
+                    if tid in owners and owners[tid] != uid:
+                        c['reason'] = 'Another teammate was selected for this scenario.'
+                    elif person['workspace_role'] == 'Viewer':
                         c['reason'] = 'Viewer access; delivery assignment is excluded.'
                     elif not p:
                         c['reason'] = 'Working calendar and skills are not configured.'
@@ -173,6 +179,6 @@ def scenarios(snapshot, selected, start, end, timestamp):
             'All unfinished assigned work is held at its upper estimate before new work. Approved task reservations cover that task first, then manual project reservations cover remaining project workload.',
             'Dates use each member’s timezone. Dependencies wait until the predecessor’s final local day ends in UTC; same-day handoffs are not assumed.',
             'Lower and upper scenarios are recalculated independently and can recommend different people. Other unassigned work is not presumed staffed.',
-            'Existing YYYY-MM-DD task deadlines constrain each scenario and stay unchanged. Other deadline wording needs clarification. The selected end date is a planning horizon, not an approved commitment.',
+            'Existing task deadlines constrain each scenario. An explicit deadline override is saved only with approval. Choose fewer tasks or a different end date to compare scope and timing.',
         ],
     }

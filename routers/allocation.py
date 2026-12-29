@@ -6,7 +6,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import Field, model_validator
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session, lazyload
 from database import (get_db, Project, Task, User, Membership, TeamProfile, TimeOff, WorkEstimate,
                       CapacityReservation, TaskReservation, ProjectDecision, DeliveryPlan)
@@ -25,6 +25,9 @@ class Preview(Strict):
     start: date
     end: date
     task_ids: list[TaskID] = Field(min_length=1, max_length=40)
+    owners: dict[int, UUID] = Field(default_factory=dict, max_length=40)
+    reschedule_ids: list[TaskID] = Field(default_factory=list, max_length=40)
+    deadlines: dict[int, date] = Field(default_factory=dict, max_length=40)
 
     @model_validator(mode='after')
     def valid_range(self):
@@ -32,6 +35,10 @@ class Preview(Strict):
             raise ValueError('Choose an inclusive window of 1–62 days')
         if len(set(self.task_ids)) != len(self.task_ids):
             raise ValueError('Select distinct positive task IDs')
+        if not (set(self.owners) | set(self.reschedule_ids) | set(self.deadlines)).issubset(self.task_ids):
+            raise ValueError('Changes must refer to selected tasks')
+        if len(set(self.reschedule_ids)) != len(self.reschedule_ids):
+            raise ValueError('Choose distinct tasks to reschedule')
         return self
 
 
@@ -59,18 +66,28 @@ def read_snapshot(db, project, body):
     available = {t.id for t in tasks if t.project_id == project.id}
     if not set(body.task_ids).issubset(available):
         raise HTTPException(422, 'Selected tasks must belong to this project')
+    rescheduled = set(body.reschedule_ids)
+    if any(t.status != 'To Do' for t in tasks if t.id in rescheduled):
+        raise HTTPException(422, 'Only work that has not started can be rescheduled')
     estimates = {e.task_id: {'data': e.data, 'updated_at': e.updated_at} for e in db.scalars(select(WorkEstimate).where(WorkEstimate.task_id.in_([t.id for t in tasks])))}
+    # Moving a predecessor requires reviewing its unfinished dependents together.
+    if any(t.status != 'Done' and t.id not in body.task_ids and
+           set(estimates.get(t.id, {}).get('data', {}).get('depends_on', [])) & rescheduled for t in tasks):
+        raise HTTPException(422, 'Include unfinished dependent tasks when rescheduling their prerequisite')
     profiles = {p.user_id: p.data for p in db.scalars(select(TeamProfile).where(TeamProfile.workspace_id == project.workspace_id))}
     leave = {}
     for off in db.scalars(select(TimeOff).where(TimeOff.workspace_id == project.workspace_id, TimeOff.day >= body.start, TimeOff.day <= body.end)):
         leave.setdefault(off.user_id, []).append(off.day.isoformat())
     people = [{'id': u.id, 'name': u.name, 'workspace_role': role, 'profile': profiles.get(u.id), 'leave': leave.get(u.id, [])}
               for u, role in db.execute(select(User, Membership.role).join(Membership).where(Membership.workspace_id == project.workspace_id).order_by(User.id))]
+    if not set(map(str, body.owners.values())).issubset({p['id'] for p in people}):
+        raise HTTPException(422, 'Chosen teammates must belong to this workspace')
     reservations = list(db.scalars(select(CapacityReservation).where(CapacityReservation.workspace_id == project.workspace_id,
                         CapacityReservation.day >= body.start, CapacityReservation.day <= body.end).limit(20001)))
     committed = list(db.scalars(select(TaskReservation).where(
         TaskReservation.workspace_id == project.workspace_id,
-        TaskReservation.day.between(body.start, body.end)).limit(20001)))
+        or_(TaskReservation.day.between(body.start, body.end), TaskReservation.task_id.in_(body.task_ids)))
+        .order_by(TaskReservation.task_id, TaskReservation.day).limit(20001)))
     if len(reservations) + len(committed) > 20000:
         raise HTTPException(422, 'Too many reservations for one preview; choose a shorter window')
     payload = {'people': people, 'estimates': estimates,
@@ -84,9 +101,12 @@ def read_snapshot(db, project, body):
 
 
 def proposal(payload, body, timestamp, review_tasks):
-    result = scenarios(payload, body.task_ids, body.start, body.end, timestamp)
+    result = scenarios(payload, body.task_ids, body.start, body.end, timestamp,
+                       owners={k: str(v) for k, v in body.owners.items()},
+                       reschedule_ids=body.reschedule_ids, deadlines=body.deadlines)
     # Bind approval to the displayed upper scenario, task text and project window.
-    review = [result['start'], result['end'], result['upper_estimate'], review_tasks]
+    review = [result['start'], result['end'], result['upper_estimate'], review_tasks,
+              body.model_dump(mode='json', include={'owners', 'reschedule_ids', 'deadlines'})]
     result['preview_token'] = digest(json.dumps(review, sort_keys=True, separators=(',', ':')))
     result['task_titles'] = {tid: data['title'] for tid, data in review_tasks.items()}
     return result
@@ -107,20 +127,29 @@ def preview(project_id: str, body: Preview, auth: Identity = Depends(identity), 
 
 def review_context(tasks, payload):
     return {tid: {'title': task_reference(t)['title'], 'description': t.description, 'due_date': t.due_date,
-                  'priority': t.priority, 'estimate': payload['estimates'].get(tid)} for tid, t in tasks.items()}
+                  'priority': t.priority, 'assignee_id': t.assignee_id, 'owner': t.owner, 'status': t.status,
+                  'estimate': payload['estimates'].get(tid),
+                  'reservations': [r for r in payload['task_reservations'] if r['task_id'] == tid]}
+            for tid, t in tasks.items()}
 
 
 def decision_json(row):
     return {'id': row.id, 'kind': row.kind, 'title': row.title, 'rationale': row.rationale,
             'plan_id': row.plan_id, 'actor_name': row.actor_name, 'created_at': row.created_at,
-            'tasks': row.details['tasks'], 'allocations': row.details.get('allocations', [])}
+            'tasks': row.details['tasks'], 'allocations': row.details.get('allocations', []),
+            'previous': row.details.get('previous', [])}
 
 
 def decision_context(db, project_id, body, auth, action):
     mutation_limit(db, auth.user.id)
     project, _ = project_access(db, project_id, auth.user.id)
     membership(db, project.workspace_id, auth.user.id, {'Admin'}, lock=True)
-    receipt = digest(json.dumps([action, body.model_dump(mode='json')], sort_keys=True))
+    request_data = body.model_dump(mode='json')
+    # Preserve receipts issued before allocation options were introduced.
+    for option in ('owners', 'reschedule_ids', 'deadlines'):
+        if option in request_data and not request_data[option]:
+            request_data.pop(option)
+    receipt = digest(json.dumps([action, request_data], sort_keys=True))
     existing = db.get(ProjectDecision, (str(body.request_id), project_id))
     if existing and (existing.actor_id != auth.user.id or existing.details['receipt'] != receipt):
         raise HTTPException(409, 'Request ID already used for a different decision')
@@ -154,20 +183,29 @@ def approve(project_id: str, body: Approval, auth: Identity = Depends(identity),
     rows = [r for r in result['upper_estimate'] if r['status'] == 'Proposed']
     if not rows:
         raise HTTPException(422, 'There are no feasible upper-effort recommendations to approve')
+    if (body.reschedule_ids or body.deadlines) and len(rows) != len(body.task_ids):
+        raise HTTPException(422, 'Every selected task must fit before approving a reschedule or deadline change')
     if any(r['start'] < datetime.fromtimestamp(timestamp, ZoneInfo(r['timezone'])).date().isoformat() for r in rows):
         raise HTTPException(409, 'The allocation starts in the past for a teammate. Compare a new date window.')
+    previous = [{**task_reference(tasks[r['task_id']]), 'assignee_id': tasks[r['task_id']].assignee_id,
+                 'due_date': tasks[r['task_id']].due_date,
+                 'daily': [entry for entry in payload['task_reservations'] if entry['task_id'] == r['task_id']]} for r in rows]
     for row in rows:
         task = tasks[row['task_id']]
+        db.execute(delete(TaskReservation).where(TaskReservation.task_id == task.id))
         task.assignee_id, task.owner = row['user_id'], row['name']
+        if task.id in body.deadlines:
+            task.due_date = body.deadlines[task.id].isoformat()
         for entry in row['daily']:
             db.add(TaskReservation(task_id=task.id, day=date.fromisoformat(entry['day']),
                                    workspace_id=project.workspace_id, user_id=row['user_id'], minutes=entry['minutes']))
     references = [task_reference(tasks[r['task_id']]) for r in rows]
     plans = {t['plan_id'] for t in references}
     allocations = [{k: r[k] for k in ('task_id', 'user_id', 'name', 'start', 'end', 'timezone', 'daily')} for r in rows]
-    return save_decision(db, project_id, body, auth, kind='Staffing', title='Allocation approved',
+    return save_decision(db, project_id, body, auth, kind='Staffing',
+                         title='Allocation revised' if body.reschedule_ids else 'Allocation approved',
                          plan_id=next(iter(plans)) if len(plans) == 1 else None,
-                         details={'receipt': receipt, 'tasks': references, 'allocations': allocations})
+                         details={'receipt': receipt, 'tasks': references, 'allocations': allocations, 'previous': previous})
 
 
 @router.post('/decisions', status_code=201)
