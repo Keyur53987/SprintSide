@@ -18,7 +18,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const base = () => `/api/projects/${encodeURIComponent(projectId)}/tasks`;
     const planningView = window.createPlanningView({api, report});
     const deliveryView = window.createDeliveryView({api, report});
-    const allocationView = window.createAllocationView({api, report});
+    const allocationView = window.createAllocationView({api, report, showPlan: async planId => {
+        activateTab('tab-delivery');
+        await openDelivery(planId);
+    }});
     const openAllocation = () => allocationView.open({projectId, role: role()});
     const openDelivery = (planId = '') => deliveryView.open({workspaceId, projectId, role: role(), userId: user.id, aiEnabled, sharedWorker, planId});
     const openPlanning = () => planningView.open({workspaceId, projectId, role: role(), userId: user.id});

@@ -36,7 +36,7 @@ flowchart LR
 
 TaskIQ can propose the order-tracking requirement and ask which statuses customers should see. After that is clarified, the engineering plan can include an authorized order-status API, a tracking interface and appropriate testing, with the required roles and dependencies.
 
-The client does not have to name a developer or specify each implementation ticket. The lead reviews what the AI inferred. Developer assignment and delivery dates are separate decisions; TaskIQ does not yet allocate people automatically.
+The client can describe the outcome in their own words. The lead reviews what the AI inferred. Phase 5A adds a separate staffing review that recommends a teammate and working dates based on recorded skills and capacity.
 
 ## What is built
 
@@ -68,4 +68,4 @@ The application uses **Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, Google
 
 Phases 1–4 are merged and deployed as a prototype. Phase 4 adds staged delivery planning and a native Google Meet connection. The prototype passed a live brief-to-task planning test and Google Meet consent with a registered test account. A real transcript import still needs an eligible meeting. Meet intake requires an available transcript and explicit account consent. The free prototype runs its job processor alongside the web app: processing pauses when the hosting instance sleeps and resumes when TaskIQ wakes. TaskIQ does not attend or record meetings.
 
-A separate Phase 5A increment adds read-only capacity-based owner/date previews; it does not change assignments. Approved capacity-based assignment, updates to existing commitments from follow-up meetings, schedule-impact analysis and a joining meeting agent remain planned capabilities. See the [product roadmap](docs/PRODUCT_ROADMAP.md).
+Phase 5A is in review. A lead can compare staffing scenarios, approve feasible recommendations, and record the reason alongside project decisions. Controlled revisions of published plans, schedule-impact analysis and a joining meeting agent are planned. See the [product roadmap](docs/PRODUCT_ROADMAP.md).

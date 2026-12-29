@@ -4,7 +4,7 @@ import secrets
 import time
 from dataclasses import dataclass
 from fastapi import Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 import config
 from database import get_db, LoginSession, User, Membership, Workspace, Project, RateBucket
@@ -42,7 +42,11 @@ def identity(request: Request, db: Session = Depends(get_db)):
 
 def membership(db, workspace_id, user_id, roles=None, lock=False):
     if lock:
-        db.execute(select(Workspace).where(Workspace.id == workspace_id).with_for_update()).scalar_one_or_none()
+        if db.bind.dialect.name == "sqlite":
+            # SQLite ignores FOR UPDATE. Acquire its write lock before reading mutable inputs.
+            db.execute(update(Workspace).where(Workspace.id == workspace_id).values(name=Workspace.name))
+        else:
+            db.execute(select(Workspace).where(Workspace.id == workspace_id).with_for_update()).scalar_one_or_none()
     member = db.get(Membership, (workspace_id, user_id), populate_existing=True)
     if member is None:
         raise HTTPException(404, "Workspace not found")

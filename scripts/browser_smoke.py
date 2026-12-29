@@ -3,6 +3,7 @@
 Starts only a temporary local test instance. No Google credentials or auth bypass routes.
 """
 import json
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import secrets
@@ -241,13 +242,33 @@ with SessionLocal.begin() as db:
         page.get_by_role('button',name='Compare allocations',exact=True).wait_for()
         choice=page.locator('#allocation-tasks option').filter(has_text='Build tracking screen')
         page.locator('#allocation-tasks').select_option(choice.get_attribute('value'))
-        page.locator('#allocation-start').fill('2027-01-04')
-        page.locator('#allocation-end').fill('2027-01-08')
+        allocation_start = datetime.now(timezone.utc).date() + timedelta(days=1)
+        page.locator('#allocation-start').fill(allocation_start.isoformat())
+        page.locator('#allocation-end').fill((allocation_start + timedelta(days=6)).isoformat())
         with page.expect_response(lambda r:r.url.endswith('/allocation/preview')):
             page.get_by_role('button',name='Compare allocations',exact=True).click()
         page.get_by_role('heading',name='Upper effort scenario',exact=True).wait_for()
         assert 'Available frontend engineer' in page.locator('#allocation-root').inner_text()
         assert page.locator('#allocation-root img').count()==0
+        page.get_by_label('Reason for accepting these assignments').fill('Frontend engineer has time in this window.')
+        with page.expect_response(lambda r:r.url.endswith('/allocation/approve')) as approval:
+            page.get_by_role('button',name='Approve upper-effort allocation (1)',exact=True).click()
+        assert approval.value.ok, approval.value.text()
+        page.get_by_role('heading',name='Allocation approved',exact=True).wait_for()
+        page.get_by_label('What was decided?').fill('Defer payment integration')
+        page.get_by_label('Why?',exact=True).fill('The client chose invoicing for the first release.')
+        page.get_by_label('Published delivery plan (optional)').select_option(label='Order delivery')
+        page.get_by_label('Affected tasks (optional, up to 40)').select_option(choice.get_attribute('value'))
+        with page.expect_response(lambda r:r.url.endswith('/allocation/decisions') and r.request.method=='POST') as decision:
+            page.get_by_role('button',name='Record decision',exact=True).click()
+        assert decision.value.ok, decision.value.text()
+        scope = page.get_by_role('heading',name='Defer payment integration',exact=True).locator('..')
+        scope.get_by_role('button',name='Open linked delivery plan').click()
+        page.get_by_text('1 linked tasks currently exist on the project board. Review their required roles and effort under Project & team.',exact=True).wait_for()
+        page.locator('[data-tab=tab-list]').click()
+        page.locator('#task-list .task-card').filter(has_text='Build tracking screen').locator('.task-meta').filter(has_text='Owner: Available frontend engineer').wait_for()
+        page.locator('[data-tab=tab-allocation]').click()
+        page.get_by_role('heading',name='Defer payment integration',exact=True).wait_for()
         page.screenshot(path=str(OUT/'phase5a-desktop.png'),full_page=True)
         page.set_viewport_size({'width':390,'height':844})
         assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
@@ -257,7 +278,7 @@ with SessionLocal.begin() as db:
         assert page.locator("#application").is_hidden()
         assert not errors, errors
         browser.close()
-    print("Browser smoke passed: Phase 1–3 regression, delivery draft/review/publication/history, plan provenance, configured-feature gates, allocation preview, desktop/mobile, logout")
+    print("Browser smoke passed: delivery regression, allocation approval, board assignment, linked project decisions, desktop/mobile, logout")
 finally:
     server.terminate()
     server.wait(timeout=15)

@@ -21,6 +21,11 @@ def scenarios(snapshot, selected, start, end, timestamp):
     people = {p['id']: p for p in snapshot['people']}
     estimates = snapshot['estimates']
     chosen = set(selected)
+    task_reserved, by_day = {}, {}
+    for r in snapshot.get('task_reservations', []):
+        task_reserved[r['task_id']] = task_reserved.get(r['task_id'], 0) + r['minutes']
+        key = (r['user_id'], r['day'])
+        by_day[key] = by_day.get(key, 0) + r['minutes']
     # All unfinished assigned work is counted, even if its due date is later.
     # Project reservations cover that project's workload once, not twice.
     background, unknown, stale = {}, set(), set()
@@ -35,9 +40,9 @@ def scenarios(snapshot, selected, start, end, timestamp):
         if estimate['updated_at'] < timestamp - 7*86400:
             stale.add(uid)
         key = (uid, t['project_id'])
-        background[key] = background.get(key, 0) + estimate['data']['remaining_max_minutes']
+        background[key] = background.get(key, 0) + max(0, estimate['data']['remaining_max_minutes'] - task_reserved.get(t['id'], 0))
     base = {uid: {} for uid in people}
-    reserved, by_day = {}, {}
+    reserved = {}
     for r in snapshot['reservations']:
         key = (r['user_id'], r['project_id'])
         reserved[key] = reserved.get(key, 0) + r['minutes']
@@ -163,9 +168,9 @@ def scenarios(snapshot, selected, start, end, timestamp):
         'upper_estimate': run('remaining_max_minutes'), 'lower_estimate': run('remaining_min_minutes'),
         'other_unassigned_tasks': sum(t['status'] != 'Done' and not t['assignee_id'] and t['id'] not in chosen for t in tasks.values()),
         'notes': [
-            'Preview only. No assignments, deadlines or reservations have been changed.',
+            'Comparing scenarios leaves assignments, deadlines and reservations unchanged. An admin can approve the feasible upper-effort recommendations.',
             'Daily greedy scenarios use recorded effort ranges; they are not optimal schedules or delivery guarantees.',
-            'All unfinished assigned work is held at its upper estimate before new work. Same-project reservations cover that workload once; excess reservations remain unavailable.',
+            'All unfinished assigned work is held at its upper estimate before new work. Approved task reservations cover that task first, then manual project reservations cover remaining project workload.',
             'Dates use each member’s timezone. Dependencies wait until the predecessor’s final local day ends in UTC; same-day handoffs are not assumed.',
             'Lower and upper scenarios are recalculated independently and can recommend different people. Other unassigned work is not presumed staffed.',
             'Existing YYYY-MM-DD task deadlines constrain each scenario and stay unchanged. Other deadline wording needs clarification. The selected end date is a planning horizon, not an approved commitment.',

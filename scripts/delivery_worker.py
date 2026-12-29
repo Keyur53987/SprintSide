@@ -20,7 +20,7 @@ from routers.meet_intake import process_one_mapping
 def run(once=False):
     config.validate()
     with database.engine.connect() as conn:
-        if conn.execute(text('SELECT version_num FROM alembic_version')).scalar()!='0004_delivery':
+        if conn.execute(text('SELECT version_num FROM alembic_version')).scalar()!='0005_allocation':
             raise RuntimeError('Apply migrations before starting the worker')
     stop=False
     def terminate(*args):

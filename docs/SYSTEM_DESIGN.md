@@ -2,7 +2,7 @@
 
 Product direction and future phase order are defined in [the revised product roadmap](PRODUCT_ROADMAP.md). The existing action extractor does not perform technical planning or allocation. Phase 4 adds separate planning and Meet-intake modules as described below.
 
-[Phase 3](PHASE3.md) adds typed project/requirement context, team calendars/leave, effort ranges/dependencies and versioned daily project reservations. Its capacity view reports declared availability and unknown work. [Phase 4](PHASE4.md) adds staged technical planning, versioned reviews/publication and a native Meet transcript connector using durable DB-backed processing. That code requires migration `0004_delivery`, a separate worker and explicit integration/provider configuration. Live provider/consent checks remain release gates. Automatic assignment remains future work.
+[Phase 3](PHASE3.md) adds typed project and requirement context, team calendars, effort ranges, dependencies and versioned daily project reservations. [Phase 4](PHASE4.md) adds staged technical planning, versioned publication and native Meet transcript intake. [Phase 5A](PHASE5A.md) adds deterministic allocation and admin approval. The approval recomputes the reviewed schedule under the shared workspace write lock and commits assignees, daily reservations and the decision record in one transaction. The review branch requires migration `0005_allocation`.
 
 ## Architecture
 
