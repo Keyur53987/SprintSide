@@ -63,6 +63,10 @@ def test_scope_then_internal_approval_preserves_history_and_releases_capacity(cl
         assert db.scalar(select(func.count()).select_from(TaskReservation)) == 0
         assert db.scalar(select(func.count()).select_from(ProjectDecision)) == 1
         assert db.get(DeliveryPlan, published[3]).status == 'Published'
+    decision = client.get(f"/api/projects/{published[2]['id']}/allocation/decisions").json()['decisions'][0]
+    collision = client.post(f"/api/projects/{published[2]['id']}/allocation/decisions", json={
+        'request_id':decision['id'], 'kind':'Scope', 'title':'Another decision', 'rationale':'A different request'})
+    assert collision.status_code == 409
 
 
 def test_stale_change_requires_new_proposal_and_cancel_does_not_write(client, published, store):
