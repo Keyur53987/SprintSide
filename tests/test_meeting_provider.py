@@ -1,8 +1,30 @@
 """Exercise the installed SDK's real schema conversion without a paid network call."""
 import json
+from unittest.mock import Mock
+import pytest
 from google import genai
 from google.genai import types
 import llm
+from google.genai.errors import ClientError
+from pydantic import ValidationError
+
+
+@pytest.mark.parametrize('status', [400, 403])
+def test_planning_retries_only_bad_requests_and_validates_the_retry(monkeypatch, status):
+    client = Mock()
+    rejection = ClientError(status, {'error': {'message': 'request rejected'}})
+    client.models.generate_content.side_effect = [rejection, Mock(text='{"requirements": []}')]
+    monkeypatch.setattr(llm, '_get_client', lambda: client)
+
+    with pytest.raises(ValidationError if status == 400 else ClientError):
+        llm.generate_delivery_stage('requirements', 'Track invoices', {}, {})
+
+    assert client.models.generate_content.call_count == (2 if status == 400 else 1)
+    if status == 400:
+        retry_config = client.models.generate_content.call_args.kwargs['config']
+        assert retry_config.response_json_schema is None
+        assert 'JSON Schema' in retry_config.system_instruction
+    client.close.assert_called_once()
 
 
 def test_meeting_schema_serializes_through_google_sdk(monkeypatch):
