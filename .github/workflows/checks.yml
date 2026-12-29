@@ -1,4 +1,4 @@
-name: TaskIQ checks
+name: SprintSide checks
 on: [push, pull_request]
 jobs:
   tests:
