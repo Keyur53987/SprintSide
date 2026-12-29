@@ -41,7 +41,7 @@ The main product surface becomes a project delivery overview: requirement covera
 | 5A. Capacity-aware allocation | Review staffing alternatives, reschedule unstarted work and record decisions | Implementation complete for the prototype; real-team evaluation pending |
 | 5B. Connected meeting intake | Discover and map recent Meet conferences, import transcripts and recover failures | Implementation complete for Google Meet; eligible live transcript required for verification |
 | 6. Delivery monitoring and replanning | New information produces an explainable plan revision | Planned |
-| 7. SprintSide meeting participant | Our own agent attends supported meetings and supplies their content | Separate platform and operating-cost gate |
+| 7. SprintSide meeting participant | Our own agent attends supported meetings and supplies their content | Feasibility reviewed; Meet Media API access/shutdown blocks that route |
 
 Phases 5A and 5B may proceed independently once their prerequisites are ready. Transcript integration discovery starts during Phase 3, rather than waiting until the planning engine is finished. Do not delay the core planner for a meeting bot or market manual transcript entry as the finished product.
 
@@ -149,6 +149,8 @@ Once connected and mapped, the routine workflow should be meeting completion →
 A late requirement or delayed dependency can be traced to its affected tasks and milestones. The proposed revision neither loses completed work nor silently steals another project's reserved capacity. Conflicting approvals require recalculation. Reports distinguish observed facts, assumptions and unresolved risks.
 
 ## Phase 7 — Our own SprintSide meeting participant
+
+Feasibility update, December 29, 2026. Google has closed new Meet Media API signups and will shut down existing access on January 15, 2027. The planned route fails the platform gate. See [PHASE7.md](PHASE7.md) for official sources, other platform findings and the live evidence required before implementation.
 
 Goal: a clearly identified SprintSide participant can join supported client meetings and feed the same requirements/planning engine without a third-party meeting-bot vendor.
 
