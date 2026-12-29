@@ -1,6 +1,6 @@
 # Phase 4 prototype verification
 
-The Phase 4 web app, delivery worker and migration `0004_delivery` are one release. Tests with mocked providers do not verify live Gemini output or Google Meet access. Do not enable the connector before real consent and transcript tests pass.
+The Phase 4 web app, delivery worker and migration `0004_delivery` are deployed together. Google sign-in and project creation were verified on Render. The optional Meet integration completed live consent with the registered test account. The OAuth app remains in Testing, and a real transcript import requires a meeting with an available transcript.
 
 ## Shared free-prototype runtime
 
@@ -30,12 +30,10 @@ The deployed web app must also have AI enabled before it can queue generation. D
 
 For a single bounded processing pass, add `--once`. Do not run local migrations from an older/newer branch against the shared database. Ctrl+C stops claiming new jobs. No keep-alive traffic, free-tier workarounds or additional hosted services are required.
 
-## Release evidence still required
+## Live release evidence
 
-1. Sign in on the deployed app and verify project creation and task operations.
-2. Process a representative brief through requirements review, technical review and publication with live Gemini. Inspect usefulness, unsupported assumptions, corrections and provider cost.
-3. For Meet, configure the separate OAuth client, consent audience and callback, then verify an eligible account, an available transcript, no-transcript behavior and revocation.
-4. Verify worker restart/recovery against the matching deployed schema. Confirm the worker is online whenever background processing is expected.
-5. Monitor readiness, queue age, errors, connection count and provider usage. Record the tested commit and results before marking the release verified.
-
-Phase 5A development can proceed separately without enabling incomplete integrations on the live app.
+- Render reported commit `d63dc87658b899592e1615bd356d9caaad6ed79a` live. `/health/ready` returned `ready` against Aiven with migration `0004_delivery` applied.
+- The Phase 4 release verification project passed the live Gemini flow. A fictional invoice brief yielded nine requirements. After two clarifications, the worker generated four engineering tasks with acceptance criteria and dependencies. The approved plan reached Published, and all four linked tasks appeared on the board.
+- A separate fictional task exercised the live summary call. The response included an unsupported assertion about completed work, so the test confirms provider connectivity, not summary accuracy.
+- CI passed 159 tests on PostgreSQL and 150 on SQLite, with nine PostgreSQL-only tests skipped on SQLite.
+- Google Meet OAuth was verified with the registered test account. Google Cloud remains in Testing. A real transcript import, live empty-transcript behavior, and live grant revocation were not exercised. No eligible transcript was available for the release check.

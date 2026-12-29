@@ -1,6 +1,6 @@
 # Phase 4: delivery planning and Google Meet intake
 
-Status: implemented on the Phase 4 review branch. Not merged or deployed by this work. Live Gemini output and live Google consent/transcript access remain release gates; automated provider tests use mocks. The integration has not been verified with an eligible real meeting account.
+Status: merged through PR #3 and deployed as a prototype, with a provider-diagnostic fix in PR #6. Google Meet consent is connected. Live planning verification and known limits are recorded in PHASE4_RELEASE.md. A real transcript import remains unverified: the owner had no eligible transcript for the release check.
 
 ## Product workflow
 
@@ -31,7 +31,7 @@ These are separate new-work plans. The planner does not reconcile a new meeting 
 - PostgreSQL stores queued/running state, stage, attempt, lease, immutable source/context snapshot and revision history. No Redis or external bot vendor is needed.
 - Run `python scripts/delivery_worker.py` as a separate long-running process with the same DB, provider and integration configuration as the web app. `--once` processes at most one plan job and one due meeting mapping, then exits. It is not an HTTP request worker.
 - Plan jobs have a 180-second lease and six attempts per stage. A process crash permits lease-expiry recovery; the version/lease prevents an old completion overwriting a newer result. Failure requires an explicit retry. Cancellation invalidates the in-flight result; it cannot recall a provider request already sent or its cost.
-- Each actual plan attempt uses the existing per-user/workspace AI quotas and per-process concurrency bound. One Gemini request is made per claimed stage attempt, with a 20-second HTTP timeout, no automatic function calling and at most 16,384 output tokens. A plan may need several attempts; quotas are not billing limits.
+- Each actual plan attempt uses the existing per-user/workspace AI quotas and per-process concurrency bound. Each claimed stage attempt sends one bounded request. On a Gemini HTTP 400, it can retry once with the JSON contract in the system instruction. Each request has a 20-second HTTP timeout and disables automatic function calling. TaskIQ validates the response before saving it. A plan may need several attempts; quotas are not billing limits.
 - Workspace locks serialize edits/publication with member removal. Transactions/connections are released during external calls. Membership, required Admin approval role and source/context versions are checked again before saving.
 - A context fingerprint covers project-profile version, selected requirement versions and existing task descriptions/status/assignments/deadlines. Context changes block further generation/approval/publication and retain the old draft for comparison; the user creates a fresh plan. This favors explicit review over silent reuse of stale assumptions.
 - Publication creates tasks, their plan attribution, estimates and task dependencies in one transaction. A unique `(delivery_plan_id, plan_item_key)` guard protects against duplicate task creation. Deleted published tasks do not get re-created on replay. Requested effort remains an estimate, not a capacity reservation.
