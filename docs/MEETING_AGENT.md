@@ -27,7 +27,13 @@ Provision compatible faster-whisper model files into a private local directory. 
 Set DATABASE_URL securely in the operator environment, then run:
 
 ```bash
-docker run --rm --init --shm-size=1g +  --env DATABASE_URL +  --mount type=bind,src=/absolute/path/to/whisper-model,dst=/models/whisper,readonly +  --mount type=volume,src=sprintside-captures,dst=/captures +  sprintside-meeting-agent +  --workspace-id WORKSPACE_UUID --host-id UNIQUE_HOST_UUID +  --model-path /models/whisper --output /captures
+docker run --rm --init --shm-size=1g \
+  --env DATABASE_URL \
+  --mount type=bind,src=/absolute/path/to/whisper-model,dst=/models/whisper,readonly \
+  --mount type=volume,src=sprintside-captures,dst=/captures \
+  sprintside-meeting-agent \
+  --workspace-id WORKSPACE_UUID --host-id UNIQUE_HOST_UUID \
+  --model-path /models/whisper --output /captures
 ```
 
 Use a stable unique host UUID. The worker verifies its runtime dependencies before advertising availability. The capture volume must be writable by container UID 1000. Enable AI_ENABLED and configure GEMINI_API_KEY in this worker only if imported transcripts should immediately queue AI requirements generation. The normal delivery worker processes those queued plans.
