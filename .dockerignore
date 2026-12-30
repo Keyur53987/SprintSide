@@ -1,8 +1,10 @@
+.git
 .venv
 .env
-.git
+.env.*
+test-results
 __pycache__
 .pytest_cache
-*.db*
-test-results
 node_modules
+*.db*
+*.sqlite*

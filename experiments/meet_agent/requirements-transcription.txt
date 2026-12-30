@@ -1,0 +1,4 @@
+# Optional local transcription, with model weights provisioned separately.
+faster-whisper>=1.1,<2
+# faster-whisper 1.2.1 still passes metadata_errors to PyAV's decoder.
+av>=11,<19

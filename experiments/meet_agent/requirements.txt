@@ -1,0 +1,2 @@
+# Standalone experiment; deliberately not part of the web application's runtime.
+playwright==1.66.1

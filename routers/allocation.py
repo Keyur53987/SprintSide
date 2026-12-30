@@ -151,7 +151,7 @@ def decision_context(db, project_id, body, auth, action):
             request_data.pop(option)
     receipt = digest(json.dumps([action, request_data], sort_keys=True))
     existing = db.get(ProjectDecision, (str(body.request_id), project_id))
-    if existing and (existing.actor_id != auth.user.id or existing.details['receipt'] != receipt):
+    if existing and (existing.actor_id != auth.user.id or existing.details.get('receipt') != receipt):
         raise HTTPException(409, 'Request ID already used for a different decision')
     return project, receipt, existing
 

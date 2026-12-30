@@ -298,6 +298,21 @@ class PlanRevision(Base):
     created_at: Mapped[int] = mapped_column(Integer)
 
 
+class DeliveryChange(Base):
+    __tablename__ = "delivery_changes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("delivery_plans.id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    data: Mapped[dict] = mapped_column(JSON)
+    __table_args__ = (
+        CheckConstraint("status IN ('Proposed','Scope accepted','Applied','Cancelled')", name="delivery_change_status"),
+        Index("ix_delivery_changes_project", "project_id", "created_at", "id"),
+    )
+
+
 class ProjectDecision(Base):
     __tablename__ = "project_decisions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -378,3 +393,35 @@ class MeetImport(Base):
     transcript_name: Mapped[str] = mapped_column(String(300), primary_key=True)
     meeting_id: Mapped[str | None] = mapped_column(ForeignKey("meetings.id", ondelete="SET NULL"), nullable=True)
     content_hash: Mapped[str] = mapped_column(String(64))
+
+
+class MeetingAgentHost(Base):
+    __tablename__ = "meeting_agent_hosts"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    last_seen: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(16))
+
+
+class MeetingAgentRun(Base):
+    __tablename__ = "meeting_agent_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    requested_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    host_id: Mapped[str | None] = mapped_column(ForeignKey("meeting_agent_hosts.id", ondelete="SET NULL"))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    meeting_code: Mapped[str] = mapped_column(String(12))
+    title: Mapped[str] = mapped_column(String(160))
+    scheduled_at: Mapped[int] = mapped_column(Integer)
+    max_minutes: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(24))
+    cancel_requested: Mapped[int] = mapped_column(Integer, default=0)
+    lease_until: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[int] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(JSON)
+    __table_args__ = (
+        CheckConstraint("status IN ('Scheduled','Joining','Waiting','Recording','Transcribing','Completed','Failed','Cancelled')", name="agent_run_status"),
+        CheckConstraint("max_minutes >= 1 AND max_minutes <= 120", name="agent_duration"),
+        Index("ix_agent_due", "status", "scheduled_at"),
+    )
