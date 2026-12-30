@@ -1,0 +1,72 @@
+# Self-hosted SprintSide Google Meet agent
+
+The agent runs a browser under SprintSide's control. It requests admission as **SprintSide Recording Assistant**, posts a recording notice, records the browser's isolated audio output and transcribes with a local Whisper model. It then creates a meeting source and a reviewable delivery draft in the chosen project.
+
+No third-party meeting-bot or hosted transcription vendor is used. If AI planning is enabled, the imported transcript enters the existing Gemini planning flow.
+
+## Runtime
+
+Use a dedicated Linux host or Linux Docker engine. The worker needs Chromium with its sandbox, FFmpeg, PulseAudio, Xvfb, local faster-whisper model files and the same PostgreSQL database as the web application. Keep the worker continuously running for scheduled attendance.
+
+The public web service remains responsible for authenticated scheduling and stopping. The meeting worker runs separately with database credentials. Run one worker per dedicated bot environment. Its workspace ID limits which workspace it serves.
+
+The current Windows development machine has no running Docker Linux engine or usable Linux capture environment. The runtime image is provided, but its build and actual meeting capture remain unverified here.
+
+## Start the worker
+
+Apply the matching migration, `0008_meet_agent`, before starting the matching web and job processes. The branch includes the Phase 6 schema as a dependency.
+
+Build the image from the repository root on a Linux Docker host:
+
+```bash
+docker build -f experiments/meet_agent/Dockerfile -t sprintside-meeting-agent .
+```
+
+Provision compatible faster-whisper model files into a private local directory. Model weights are not automatically downloaded when a meeting starts.
+
+Set DATABASE_URL securely in the operator environment, then run:
+
+```bash
+docker run --rm --init --shm-size=1g +  --env DATABASE_URL +  --mount type=bind,src=/absolute/path/to/whisper-model,dst=/models/whisper,readonly +  --mount type=volume,src=sprintside-captures,dst=/captures +  sprintside-meeting-agent +  --workspace-id WORKSPACE_UUID --host-id UNIQUE_HOST_UUID +  --model-path /models/whisper --output /captures
+```
+
+Use a stable unique host UUID. The worker verifies its runtime dependencies before advertising availability. The capture volume must be writable by container UID 1000. Enable AI_ENABLED and configure GEMINI_API_KEY in this worker only if imported transcripts should immediately queue AI requirements generation. The normal delivery worker processes those queued plans.
+
+For an already provisioned Linux user environment, run `python scripts/meeting_agent_worker.py` with the same arguments after starting the user's PulseAudio server and installing both optional requirements files under experiments/meet_agent.
+
+The container requires Chromium's sandbox to work on its host. Resolve host support before use. The image preserves the sandbox setting.
+
+## Schedule from SprintSide
+
+Open **Delivery planner → SprintSide meeting agent**. An admin enters the Meet link, title, start time and maximum capture duration, then confirms organizer permission and participant notice. Times are converted from the browser's local timezone.
+
+Scheduling is available when the workspace worker has a recent heartbeat. The worker requests admission at the scheduled time and waits up to three minutes. The host must admit the participant and the meeting's access policy must allow its account.
+
+For meetings requiring a signed-in participant, provision a dedicated bot profile on the Linux host with `python experiments/meet_agent/setup_profile.py --profile-dir /private/bot-profile`. Sign in manually using a dedicated bot account whose visible name is **SprintSide Recording Assistant**. Pass `--browser-profile /private/bot-profile` to the worker. The worker uses that profile and the normal admission controls. Authentication restrictions and denied entry surface as failed runs.
+
+Keep the profile private and use it exclusively for this worker. A container needs the same compatible profile mounted read/write at the specified path. Account sign-in and the signed-in Meet flow require a live test.
+
+Microphone and camera remain off. Capture begins after admission and a visible chat notice. If controls or the notice cannot be verified, the run fails. A chat notice is not proof of participant agreement.
+
+The worker stops after the duration limit, operator cancellation, removal from the meeting, process failure or lost authorization. Stopping a run cancels its upload as well. A run that misses its start window by more than five minutes fails instead of joining a later conversation.
+
+The queue rejects overlapping scheduled meetings in a workspace. A crashed run is marked failed when its lease expires, and does not automatically rejoin. Schedule a fresh run after inspecting the failure.
+
+## Automatic project handoff
+
+Captured audio is transcribed locally. An empty speech result fails the run. A completed transcript is imported with timestamps and linked to a new delivery draft. The database transaction checks access, cancellation, retention limits and run ownership immediately before import.
+
+Repeated handoff does not create a second source or plan. Transcript speaker identities and accuracy require review. A local transcription result does not prove every participant was captured.
+
+Private capture directories and worker logs remain on the operator's volume for debugging. They contain sensitive meeting data. The operator is responsible for deletion and disk capacity in this prototype. The app shows public run state and fixed error messages, with no filesystem paths or raw logs.
+
+## Required live acceptance
+
+- Admit the visible agent into a disposable real meeting and test denied admission.
+- Speak a known phrase and verify it in both audio and the imported transcript.
+- Verify the notice, microphone/camera state, stopping, removal and duration limit.
+- Verify the correct project and a single source/draft after repeated handoff.
+- Interrupt the worker and verify failure recovery, cancellation and private-file cleanup.
+- Measure CPU, RAM, transcription delay and disk use on the intended host.
+
+Google UI changes, organization access policies and audio-host configuration can break attendance. These are live acceptance gates. The existing transcript connector remains available while this browser agent is being validated.

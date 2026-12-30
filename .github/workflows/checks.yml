@@ -32,3 +32,12 @@ jobs:
       - run: node --check static/delivery.js
       - run: node --check static/allocation.js
       - run: node --check static/changes.js
+      - run: python -m unittest discover -s experiments/meet_agent -p test_agent.py -v
+  agent-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f experiments/meet_agent/Dockerfile -t sprintside-agent-check .
+      - run: docker run --rm --init --entrypoint python sprintside-agent-check -c "import playwright.sync_api, faster_whisper; print('Agent runtime dependencies imported')"
+      - run: docker run --rm --init --shm-size=1g --entrypoint /bin/sh sprintside-agent-check -c "pulseaudio --start --exit-idle-time=-1 && xvfb-run -a python experiments/meet_agent/runtime_check.py"

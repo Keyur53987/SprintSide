@@ -253,6 +253,51 @@ window.createDeliveryView=({api,report})=>{
                 }));
                 intake.append(card);
             }
+            const agent=await api(pbase+'/meeting-agent');
+            if(!valid())return;
+            const agentSection=el('section','','card planning-section');
+            agentSection.append(el('h2','SprintSide meeting agent'),
+                el('p',agent.worker_available?'Self-hosted meeting worker is online.':'The self-hosted meeting worker is offline.','muted'),
+                el('p','The agent requests normal admission, posts a recording notice and captures audio for local transcription. The organizer must arrange participant permissions.','muted'));
+            root.append(agentSection);
+            if(lead){
+                const form=el('form'),controls=el('fieldset');form.append(controls);
+                field(controls,'title','Agent meeting title').required=true;
+                field(controls,'meeting_url','Meeting URL for the agent').required=true;
+                const start=field(controls,'scheduled_at','Agent start time','','datetime-local');start.required=true;
+                const duration=field(controls,'max_minutes','Maximum recording minutes',30,'number');duration.min='1';duration.max='120';duration.step='1';duration.required=true;
+                const consent=field(controls,'consent','I confirm organizer permission and required participant notice',false,'checkbox');consent.required=true;
+                const submit=el('button','Schedule SprintSide agent','btn primary');submit.type='submit';submit.disabled=!agent.worker_available;controls.append(submit);
+                let requestId,lastBody;
+                form.addEventListener('submit',async e=>{
+                    e.preventDefault();submit.disabled=true;
+                    try{
+                        const values=formValues(form);
+                        const body={title:values.title,meeting_url:values.meeting_url,
+                            scheduled_at:new Date(values.scheduled_at).toISOString(),max_minutes:Number(values.max_minutes),consent_confirmed:consent.checked};
+                        const content=JSON.stringify(body);
+                        if(content!==lastBody){requestId=crypto.randomUUID();lastBody=content;}
+                        await api(pbase+'/meeting-agent',{method:'POST',body:{...body,request_id:requestId}});
+                        if(valid())await this.open({projectId,workspaceId,role,userId,aiEnabled,sharedWorker});
+                    }catch(error){if(valid())report(error.message);}finally{submit.disabled=!agent.worker_available;}
+                });
+                agentSection.append(form);
+            }
+            agentSection.append(action('Refresh agent status',()=>this.open({projectId,workspaceId,role,userId,aiEnabled,sharedWorker})));
+            for(const run of agent.runs){
+                const card=el('article','','meeting-card');
+                card.append(el('h3',run.title),el('p',`${run.status} · ${run.meeting_code} · ${new Date(run.scheduled_at*1000).toLocaleString()}`));
+                card.append(el('p',`Last update ${new Date(run.updated_at*1000).toLocaleString()}`,'muted'));
+                if(run.data.error)card.append(el('p',run.data.error,'review-warning'));
+                if(run.data.transcription)card.append(el('p',run.data.transcription,'muted'));
+                if(run.cancel_requested&&run.status!=='Cancelled')card.append(el('p','Stop requested. Waiting for the worker to confirm.'));
+                if(run.data.plan_id)card.append(action('Review agent meeting draft',async()=>this.open({projectId,workspaceId,role,userId,aiEnabled,sharedWorker,planId:run.data.plan_id})));
+                if(lead&&!['Completed','Failed','Cancelled'].includes(run.status))card.append(action('Stop meeting agent',async()=>{
+                    await api(`${pbase}/meeting-agent/${run.id}/stop`,{method:'POST',body:{}});
+                    if(valid())await this.open({projectId,workspaceId,role,userId,aiEnabled,sharedWorker});
+                }));
+                agentSection.append(card);
+            }
         }
     };
 };

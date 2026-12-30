@@ -301,6 +301,28 @@ with SessionLocal.begin() as db:
             page.get_by_role('button',name='Approve impact and apply revision',exact=True).click()
         assert applied.value.ok,applied.value.text()
         page.get_by_role('heading',name='Task #'+choice.get_attribute('value')+' · Applied',exact=True).wait_for()
+        host_seed = """
+from sqlalchemy import select
+from database import SessionLocal,Project,MeetingAgentHost
+from security import now
+with SessionLocal.begin() as db:
+    project=db.scalar(select(Project).where(Project.name=='Client launch'))
+    db.add(MeetingAgentHost(id='browser-test-host',workspace_id=project.workspace_id,last_seen=now(),state='Ready'))
+"""
+        subprocess.run([str(PYTHON),'-c',host_seed],cwd=ROOT,env=env,check=True)
+        page.get_by_role('button',name='Refresh agent status',exact=True).click()
+        page.get_by_label('Agent meeting title',exact=True).fill('Browser-only scheduling test')
+        page.get_by_label('Meeting URL for the agent',exact=True).fill('https://meet.google.com/aaa-bbbb-ccc')
+        local_start=page.evaluate("() => { const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16); }")
+        page.get_by_label('Agent start time',exact=True).fill(local_start)
+        page.get_by_label('I confirm organizer permission and required participant notice',exact=True).check()
+        with page.expect_response(lambda r:r.url.endswith('/meeting-agent') and r.request.method=='POST') as scheduled:
+            page.get_by_role('button',name='Schedule SprintSide agent',exact=True).click()
+        assert scheduled.value.ok,scheduled.value.text()
+        page.get_by_role('button',name='Stop meeting agent',exact=True).click()
+        page.get_by_text('Cancelled · aaa-bbbb-ccc',exact=False).wait_for()
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+        page.screenshot(path=str(OUT/'phase7-scheduling-mobile.png'),full_page=True)
         page.locator("#logout").click()
         page.locator("#login-panel").wait_for(state="visible")
         assert page.locator("#application").is_hidden()

@@ -1,6 +1,6 @@
 # Phase 7 meeting-agent feasibility
 
-Status: the feasibility review is complete. Implementation is blocked for the planned Google Meet Media API route. Official sources were checked on December 29, 2026.
+Status: the Media API route remains blocked. The owner has chosen a self-hosted browser participant. The review branch implements the browser worker, project scheduling, stop controls, local transcription and automatic source/draft handoff. It is not deployed or live-validated. See [the integrated agent runtime](MEETING_AGENT.md). Official sources for the original API review were checked on December 29, 2026.
 
 ## Intended outcome
 
@@ -20,9 +20,9 @@ These findings concern supported integrations. They do not establish that every 
 
 ## Current decision
 
-Keep Google Meet as the selected platform and preserve the existing native transcript connector. Phase 7 remains blocked at the feasibility gate. The owner selected Google Meet and requested a prototype without a third-party meeting-bot vendor. Choosing Zoom RTMS or browser capture changes that workflow and needs the owner's decision.
+Keep Google Meet as the primary platform and preserve the existing native transcript connector. The owner has authorized a self-hosted browser-participant prototype without a third-party meeting-bot vendor. Zoom follows later and is outside this experiment. The new prototype uses regular guest admission, explicit recording attestation, a chat notice, isolated PulseAudio capture and optional local transcription. See [prototype run instructions](../experiments/meet_agent/README.md). Real attendance, audio reliability, platform compatibility and operating cost remain feasibility gates; implemented code alone does not establish them. The deployed web app still does not attend meetings.
 
-Phase 6 remains in its separate review branch. This documentation does not release it.
+This implementation branch incorporates the Phase 6 foundation to maintain a single migration chain. It does not release either phase.
 
 ## Gates before attendance implementation
 
