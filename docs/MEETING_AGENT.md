@@ -28,6 +28,7 @@ Set DATABASE_URL securely in the operator environment, then run:
 
 ```bash
 docker run --rm --init --shm-size=1g \
+  --security-opt seccomp=experiments/meet_agent/seccomp_profile.json \
   --env DATABASE_URL \
   --mount type=bind,src=/absolute/path/to/whisper-model,dst=/models/whisper,readonly \
   --mount type=volume,src=sprintside-captures,dst=/captures \
@@ -40,7 +41,7 @@ Use a stable unique host UUID. The worker verifies its runtime dependencies befo
 
 For an already provisioned Linux user environment, run `python scripts/meeting_agent_worker.py` with the same arguments after starting the user's PulseAudio server and installing both optional requirements files under experiments/meet_agent.
 
-The container requires Chromium's sandbox to work on its host. Resolve host support before use. The image preserves the sandbox setting.
+The container runs as an unprivileged user with Chromium's sandbox enabled. The supplied Playwright seccomp profile retains a deny-by-default syscall policy and permits the user-namespace operations needed by Chromium. Host kernel support remains required. The profile is from Playwright v1.66.0 and its license is retained in experiments/meet_agent/seccomp.LICENSE. See [Playwright's container guidance](https://playwright.dev/python/docs/docker).
 
 ## Schedule from SprintSide
 
