@@ -30,6 +30,9 @@ def main():
                 if capture.poll() is None:
                     capture.terminate();capture.wait(timeout=5)
         inspect_audio(output)
+        from faster_whisper.audio import decode_audio
+        if not decode_audio(str(output)).size:
+            raise RuntimeError('Whisper audio decoding produced an empty signal')
         with wave.open(str(output),'rb') as recording:
             samples=array('h',recording.readframes(recording.getnframes()))
         if not samples or max(abs(value) for value in samples)<100:

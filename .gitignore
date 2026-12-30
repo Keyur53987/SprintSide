@@ -2,6 +2,7 @@
 __pycache__/
 .pytest_cache/
 .env
+.env.agent
 *.db
 *.db-shm
 *.db-wal

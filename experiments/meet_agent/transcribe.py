@@ -18,12 +18,12 @@ def timestamp(seconds):
     return f"{hours:02}:{minutes:02}:{seconds:02}.{ms:03}"
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="Private directory containing manifest.json and audio.wav")
     parser.add_argument("--model-path", required=True, type=Path, help="Existing local faster-whisper model directory")
     parser.add_argument("--language", default=None, help="Optional language code; omitted means detect")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     directory = args.capture.resolve(strict=True)
     if not args.model_path.is_dir():
         parser.error("Provide an already provisioned model directory. This command does not download models.")

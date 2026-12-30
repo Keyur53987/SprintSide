@@ -12,13 +12,23 @@ For the current prototype, keep the existing free web app and database and run t
 
 The worker computer must remain online during scheduled meetings and processing. Free-service quotas and availability still apply. This setup adds no cloud-worker subscription, while using the owner's hardware, connection and electricity. It is a prototype deployment choice.
 
-The current Windows host's Docker startup error is an access-denied write to its configuration directory. Its inherited permissions grant write access to Administrators and SYSTEM but give ordinary user processes read access. A scoped repair for the existing account was attempted and Windows returned an unauthorized-operation error. Completing that repair requires Windows administrator approval. No paid worker has been created.
+The Windows host initially failed because Docker could not write its configuration directory. A scoped administrator-approved repair granted the existing account Modify access while preserving the other rules. Docker's Linux engine now starts. No paid worker has been created.
 
 Use a dedicated Linux host or Linux Docker engine. The worker needs Chromium with its sandbox, FFmpeg, PulseAudio, Xvfb, local faster-whisper model files and the same PostgreSQL database as the web application. Keep the worker continuously running for scheduled attendance.
 
 The public web service remains responsible for authenticated scheduling and stopping. The meeting worker runs separately with database credentials. Run one worker per dedicated bot environment. Its workspace ID limits which workspace it serves.
 
-The current Windows development machine has no running Docker Linux engine or usable Linux capture environment. The runtime image is provided, but its build and actual meeting capture remain unverified here.
+The local Windows Docker permission failure was repaired with administrator approval. The Linux engine now starts. The local image and model are being provisioned and tested. Real meeting capture remains an acceptance gate.
+
+### Windows launchers
+
+The local setup downloads the multilingual Whisper tiny model for an initial CPU test. Meeting accuracy needs real-speech review. Recordings and transcripts stay private to the local capture volume and exported run directory.
+
+For an admission-only test, run scripts/capture_local_meeting.ps1 with -MeetingUrl and -JoinOnly. For capture followed by local transcription, use -MeetingUrl, -MaxMinutes and -ConsentConfirmed. The host must admit the agent and the organizer must arrange participant permissions. This standalone path works before database sync is configured.
+
+For automatic project handoff, fill the private, Git-ignored .env.agent file from .env.agent.example using the existing DATABASE_URL and DATABASE_SSL_CA. The file's access is restricted to the Windows account, Administrators and SYSTEM. The explicit private file supplies the container configuration. Start scripts/start_local_agent.ps1 with the workspace UUID. The matching agent API and database migration must be deployed before this queue worker starts.
+
+The launchers use the local image tag sprintside-meeting-agent:local and keep a persistent host UUID under the ignored test-results directory. They expose no incoming network port.
 
 ## Start the worker
 

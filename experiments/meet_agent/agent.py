@@ -74,6 +74,8 @@ def args_parser():
                         help="Join-only: retain a failed browser screen briefly for operator inspection.")
     parser.add_argument("--browser-profile", type=Path, default=None,
                         help="Dedicated bot profile provisioned interactively on this host.")
+    parser.add_argument("--transcribe-model", type=Path, default=None,
+                        help="After a successful standalone capture, transcribe with these local model files.")
     return parser
 
 
@@ -323,6 +325,12 @@ def main(argv=None):
     signal.signal(signal.SIGTERM, terminate)
     try:
         run(args, directory)
+        if args.transcribe_model and not args.join_only:
+            state = json.loads((directory / "manifest.json").read_text())['state']
+            if state == 'captured_unverified':
+                from transcribe import main as transcribe
+                transcribe([str(directory), '--model-path', str(args.transcribe_model)])
+                write_manifest(directory, 'transcribed_unverified', transcript_file='transcript.txt')
         return 0
     except KeyboardInterrupt:
         write_manifest(directory, "interrupted", partial_audio_possible=not args.join_only)
