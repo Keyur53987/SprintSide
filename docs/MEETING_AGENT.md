@@ -6,6 +6,14 @@ No third-party meeting-bot or hosted transcription vendor is used. If AI plannin
 
 ## Runtime
 
+### Zero additional hosting subscription
+
+For the current prototype, keep the existing free web app and database and run the meeting worker on the owner's computer. Users can schedule from another device through SprintSide. The worker polls the shared database, so the worker host does not need an incoming public port.
+
+The worker computer must remain online during scheduled meetings and processing. Free-service quotas and availability still apply. This setup adds no cloud-worker subscription, while using the owner's hardware, connection and electricity. It is a prototype deployment choice.
+
+The current Windows host's Docker startup error is an access-denied write to its configuration directory. Its inherited permissions grant write access to Administrators and SYSTEM but give ordinary user processes read access. A scoped repair for the existing account was attempted and Windows returned an unauthorized-operation error. Completing that repair requires Windows administrator approval. No paid worker has been created.
+
 Use a dedicated Linux host or Linux Docker engine. The worker needs Chromium with its sandbox, FFmpeg, PulseAudio, Xvfb, local faster-whisper model files and the same PostgreSQL database as the web application. Keep the worker continuously running for scheduled attendance.
 
 The public web service remains responsible for authenticated scheduling and stopping. The meeting worker runs separately with database credentials. Run one worker per dedicated bot environment. Its workspace ID limits which workspace it serves.
