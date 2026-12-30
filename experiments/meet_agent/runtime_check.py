@@ -14,11 +14,14 @@ def main():
     preflight()
     with tempfile.TemporaryDirectory(prefix='sprintside-runtime-') as folder, audio_sink() as sink:
         output = Path(folder)/'probe.wav'
-        with subprocess.Popen(capture_command(sink,output,3),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) as capture:
+        tone = Path(folder)/'tone.wav'
+        subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-nostdin',
+            '-f','lavfi','-i','sine=frequency=440:duration=2','-ac','1','-ar','16000',str(tone)],
+            check=True,timeout=10,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        with subprocess.Popen(capture_command(sink,output,6),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) as capture:
             try:
                 time.sleep(.5)
-                subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-nostdin',
-                    '-f','lavfi','-i','sine=frequency=440:duration=1','-f','pulse',sink],
+                subprocess.run(['paplay','--device='+sink,str(tone)],
                     check=True,timeout=10,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 capture.wait(timeout=10)
                 if capture.returncode:
